@@ -4,7 +4,9 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Gastos Personales — Pio</title>
-<script src="https://cdn.jsdelivr.net/npm/chart.js@4.5.0/dist/chart.umd.js" integrity="sha384-iU8HYtnGQ8Cy4zl7gbNMOhsDTTKX02BTXptVP/vqAWIaTfM7isw76iyZCsjL2eVi" crossorigin="anonymous"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.5.0/dist/chart.umd.js" crossorigin="anonymous"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore-compat.js"></script>
 <style>
 :root{--bg:#0d1117;--bg2:#161b22;--bg3:#21262d;--bg4:#2d333b;--text:#c9d1d9;--text2:#8b949e;--text3:#6e7681;--accent:#58a6ff;--accent2:#388bfd;--border:#30363d;--ok:#3fb950;--warn:#d29922;--err:#f85149;}
 *{box-sizing:border-box;margin:0;padding:0}
@@ -20,12 +22,16 @@ body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;backgrou
 .periodo-value:hover{background:rgba(88,166,255,.18)}
 .periodo-input{font-size:13px;font-weight:600;color:var(--accent);background:rgba(88,166,255,.1);border:1px solid var(--accent);border-radius:6px;padding:3px 8px;width:130px}
 .periodo-input:focus{outline:none}
+.fb-dot{width:8px;height:8px;border-radius:50%;background:var(--text3);margin-left:8px;flex-shrink:0;transition:background .3s}
+.fb-dot.ok{background:var(--ok)}.fb-dot.err{background:var(--err)}
 .main{padding:20px;max-width:1200px;margin:0 auto}
 .tab-content{display:none}.tab-content.active{display:block}
 .btn{background:var(--bg3);border:1px solid var(--border);color:var(--text);padding:6px 14px;border-radius:6px;font-size:13px;cursor:pointer;transition:all .15s;display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
 .btn:hover{background:var(--bg4)}
 .btn-primary{background:var(--accent2);border-color:var(--accent2);color:#fff}.btn-primary:hover{background:var(--accent)}
 .btn-success{background:var(--ok);border-color:var(--ok);color:#000;font-weight:600}.btn-success:hover{opacity:.9}
+.btn-danger{background:rgba(248,81,73,.15);border-color:var(--err);color:var(--err)}.btn-danger:hover{background:rgba(248,81,73,.25)}
+.btn-sm{padding:3px 10px;font-size:12px}
 .filter-bar{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px;align-items:center}
 .filter-bar select,.filter-bar input[type=text]{background:var(--bg2);border:1px solid var(--border);color:var(--text);padding:6px 10px;border-radius:6px;font-size:13px}
 .filter-bar select:focus,.filter-bar input:focus{outline:none;border-color:var(--accent)}
@@ -47,6 +53,8 @@ tbody td{padding:8px 12px;font-size:13px;vertical-align:middle}
 .es:hover{border-color:var(--border)}.es:focus{outline:none;border-color:var(--accent)}
 .amount{font-variant-numeric:tabular-nums;font-weight:600}
 .pos{color:var(--err)}.neg{color:var(--ok)}
+.cuota-badge{font-size:10px;color:var(--text3);background:var(--bg3);border-radius:4px;padding:1px 5px;margin-left:4px}
+.recurrente-badge{font-size:10px;color:var(--warn);background:rgba(210,153,34,.1);border-radius:4px;padding:1px 5px;margin-left:4px}
 .btn-del{background:none;border:none;color:var(--text3);cursor:pointer;padding:3px 6px;border-radius:4px;font-size:14px}
 .btn-del:hover{color:var(--err);background:rgba(248,81,73,.1)}
 .form-section{background:var(--bg2);border:1px solid var(--border);border-radius:10px;padding:20px;margin-bottom:20px}
@@ -57,8 +65,13 @@ tbody td{padding:8px 12px;font-size:13px;vertical-align:middle}
 .fg input,.fg select,.fg textarea{background:var(--bg3);border:1px solid var(--border);color:var(--text);padding:8px 10px;border-radius:6px;font-size:13px;width:100%}
 .fg input:focus,.fg select:focus,.fg textarea:focus{outline:none;border-color:var(--accent)}
 .fg textarea{resize:vertical;min-height:70px;font-family:inherit}
+.fg input[type=number]{-moz-appearance:textfield}
 .full{grid-column:1/-1}
 .form-actions{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}
+.tipo-pago-group{display:flex;gap:8px;flex-wrap:wrap}
+.tipo-pago-btn{background:var(--bg3);border:1px solid var(--border);color:var(--text2);padding:6px 14px;border-radius:6px;font-size:13px;cursor:pointer;transition:all .15s}
+.tipo-pago-btn.active{background:rgba(88,166,255,.15);border-color:var(--accent);color:var(--accent)}
+.cuotas-fields{display:contents}
 .review-meta{background:var(--bg3);border:1px solid var(--border);border-radius:7px;padding:10px 14px;margin-bottom:14px;font-size:13px;color:var(--text2)}
 .ri{background:var(--bg2);border:1px solid var(--border);color:var(--text);padding:3px 6px;border-radius:4px;font-size:12px}
 .ri:focus{outline:none;border-color:var(--accent)}
@@ -74,6 +87,20 @@ tbody td{padding:8px 12px;font-size:13px;vertical-align:middle}
 .cat-bar-wrap{flex:2;background:var(--bg3);border-radius:3px;height:5px;overflow:hidden}
 .cat-bar{height:100%;border-radius:3px}
 .cat-amount{font-size:12px;font-weight:600;min-width:85px;text-align:right;font-variant-numeric:tabular-nums}
+/* Config */
+.config-list{list-style:none;display:flex;flex-direction:column;gap:6px;margin-bottom:14px}
+.config-item{display:flex;align-items:center;gap:8px;padding:8px 10px;background:var(--bg3);border:1px solid var(--border);border-radius:6px}
+.config-item-label{flex:1;font-size:13px}
+.config-item-input{flex:1;background:var(--bg2);border:1px solid var(--accent);color:var(--text);padding:4px 8px;border-radius:4px;font-size:13px}
+.config-item-input:focus{outline:none}
+.config-add-row{display:flex;gap:8px;align-items:center}
+.config-add-row input{background:var(--bg3);border:1px solid var(--border);color:var(--text);padding:7px 10px;border-radius:6px;font-size:13px;flex:1}
+.config-add-row input:focus{outline:none;border-color:var(--accent)}
+.fb-section{background:var(--bg3);border:1px solid var(--border);border-radius:8px;padding:16px;margin-bottom:16px}
+.fb-section h4{font-size:13px;font-weight:600;margin-bottom:10px;color:var(--text2)}
+.fb-status{font-size:12px;margin-top:8px;padding:6px 10px;border-radius:5px;background:var(--bg4)}
+.fb-status.ok{color:var(--ok)}.fb-status.err{color:var(--err)}.fb-status.info{color:var(--text2)}
+/* Toast */
 #toast{position:fixed;bottom:20px;right:20px;background:var(--bg3);border:1px solid var(--border);color:var(--text);padding:11px 16px;border-radius:8px;font-size:13px;z-index:300;transform:translateY(80px);opacity:0;transition:all .25s;max-width:300px;pointer-events:none}
 #toast.show{transform:translateY(0);opacity:1}
 #toast.ok{border-color:var(--ok)}#toast.err{border-color:var(--err)}
@@ -100,10 +127,12 @@ textarea.json-area:focus{outline:none;border-color:var(--accent)}
   <div class="nav-tab" data-tab="agregar">＋ Agregar</div>
   <div class="nav-tab" data-tab="importar">📥 Importar</div>
   <div class="nav-tab" data-tab="resumen">Resumen</div>
+  <div class="nav-tab" data-tab="config">⚙️ Config</div>
   <div class="periodo-badge">
     <span class="periodo-label">Período activo</span>
     <span class="periodo-value" id="periodo-display" onclick="editarPeriodo()">Sin definir</span>
     <input type="month" id="periodo-input" class="periodo-input" style="display:none" onchange="guardarPeriodo(this.value)" onblur="cancelarPeriodo()">
+    <div class="fb-dot" id="fb-dot" title="Firebase"></div>
   </div>
 </nav>
 
@@ -124,7 +153,10 @@ textarea.json-area:focus{outline:none;border-color:var(--accent)}
   </div>
   <div id="table-wrap" class="table-wrap">
     <table>
-      <thead><tr><th>Fecha</th><th>Descripción</th><th style="text-align:right">Monto</th><th>Tipo</th><th>Categoría</th><th>Medio</th><th>Notas</th><th></th></tr></thead>
+      <thead><tr>
+        <th>Fecha</th><th>Descripción</th><th style="text-align:right">Monto</th>
+        <th>Tipo</th><th>Categoría</th><th>Medio</th><th>Pago</th><th>Notas</th><th></th>
+      </tr></thead>
       <tbody id="main-tbody"></tbody>
     </table>
   </div>
@@ -144,7 +176,21 @@ textarea.json-area:focus{outline:none;border-color:var(--accent)}
       <div class="fg"><label>Moneda</label><select id="in-moneda"><option value="ARS">ARS — Pesos</option><option value="USD">USD — Dólares</option></select></div>
       <div class="fg"><label>Tipo</label><select id="in-tipo" onchange="setCats('in-cat',this.value)"><option value="personal">Personal</option><option value="negocio">Negocio</option></select></div>
       <div class="fg"><label>Categoría</label><select id="in-cat"></select></div>
-      <div class="fg"><label>Medio</label><select id="in-medio"><option>Efectivo</option><option>Tarjeta de crédito</option><option>Débito</option><option>Transferencia</option><option>Mercado Pago</option><option>Otro</option></select></div>
+      <div class="fg"><label>Medio de pago</label><select id="in-medio"></select></div>
+      <div class="fg full">
+        <label>Tipo de pago</label>
+        <div class="tipo-pago-group">
+          <button type="button" class="tipo-pago-btn active" data-tp="unico" onclick="setTipoPago('unico')">Único</button>
+          <button type="button" class="tipo-pago-btn" data-tp="cuotas" onclick="setTipoPago('cuotas')">En cuotas</button>
+          <button type="button" class="tipo-pago-btn" data-tp="recurrente" onclick="setTipoPago('recurrente')">🔄 Recurrente</button>
+        </div>
+      </div>
+      <div id="cuotas-fields" style="display:none;grid-column:1/-1">
+        <div class="form-grid">
+          <div class="fg"><label>Total de cuotas</label><input type="number" id="in-total-cuotas" placeholder="Ej: 12" min="1"></div>
+          <div class="fg"><label>Cuota N°</label><input type="number" id="in-cuota-actual" placeholder="Ej: 1" min="1"></div>
+        </div>
+      </div>
       <div class="fg full"><label>Notas</label><textarea id="in-notas" placeholder="Observaciones…"></textarea></div>
     </div>
     <div class="form-actions">
@@ -158,7 +204,7 @@ textarea.json-area:focus{outline:none;border-color:var(--accent)}
 <div id="tab-importar" class="tab-content">
   <div class="form-section">
     <h3>📥 Importar transacciones (JSON)</h3>
-    <p style="color:var(--text2);font-size:13px;margin-bottom:14px">Pegá el JSON que te dio Claude al analizar el resumen de tarjeta. Podés revisar y corregir antes de guardar.</p>
+    <p style="color:var(--text2);font-size:13px;margin-bottom:14px">Pegá el JSON que te dio Claude al analizar el resumen de tarjeta.</p>
     <textarea id="json-import-area" class="json-area" placeholder='[{"fecha":"2026-07-01","descripcion":"Carrefour","monto":15000,"moneda":"ARS","tipo":"personal","categoria":"Supermercado"},...]'></textarea>
     <div class="form-actions">
       <button class="btn btn-primary" onclick="importarJSON()">📥 Importar y revisar</button>
@@ -189,9 +235,9 @@ textarea.json-area:focus{outline:none;border-color:var(--accent)}
     </div>
   </div>
 
-  <div class="form-section" style="margin-top:0">
+  <div class="form-section">
     <h3>💾 Restaurar backup</h3>
-    <p style="color:var(--text2);font-size:13px;margin-bottom:14px">Para transferir datos entre dispositivos: exportá el backup JSON en una compu y restauralo acá.</p>
+    <p style="color:var(--text2);font-size:13px;margin-bottom:14px">Para transferir datos entre dispositivos o restaurar un backup completo.</p>
     <textarea id="backup-area" class="json-area" placeholder='Pegá aquí el contenido del archivo backup-gastos-....json'></textarea>
     <div class="form-actions">
       <button class="btn btn-primary" onclick="restaurarBackup()">🔄 Restaurar (reemplaza todo)</button>
@@ -217,43 +263,197 @@ textarea.json-area:focus{outline:none;border-color:var(--accent)}
   </div>
 </div>
 
+<!-- CONFIG -->
+<div id="tab-config" class="tab-content">
+
+  <!-- Firebase -->
+  <div class="form-section">
+    <h3>🔥 Configuración Firebase</h3>
+    <p style="color:var(--text2);font-size:13px;margin-bottom:14px">Pegá tu configuración de Firebase para guardar los datos en la nube. Si no tenés, los datos se guardan en localStorage del browser.</p>
+    <div class="fb-section">
+      <h4>Firebase Config (JSON)</h4>
+      <textarea id="fb-config-input" class="json-area" style="min-height:100px;font-size:11px" placeholder='{"apiKey":"...","authDomain":"...","projectId":"...","storageBucket":"...","messagingSenderId":"...","appId":"..."}'></textarea>
+      <div class="form-actions" style="margin-top:10px">
+        <button class="btn btn-primary" onclick="guardarFbConfig()">💾 Guardar y conectar</button>
+        <button class="btn btn-danger" onclick="borrarFbConfig()">✕ Desconectar</button>
+      </div>
+      <div id="fb-status" class="fb-status info">Sin configurar — usando localStorage</div>
+    </div>
+    <p style="color:var(--text3);font-size:12px">Para obtener tu config: <strong style="color:var(--text2)">console.firebase.google.com</strong> → tu proyecto → ⚙️ Configuración → Tus apps → SDK</p>
+  </div>
+
+  <!-- Categorías personales -->
+  <div class="form-section">
+    <h3>🏷 Categorías — Personal</h3>
+    <ul class="config-list" id="list-cats-personal"></ul>
+    <div class="config-add-row">
+      <input type="text" id="new-cat-personal" placeholder="Nueva categoría personal…">
+      <button class="btn btn-primary" onclick="agregarCat('personal')">+ Agregar</button>
+    </div>
+  </div>
+
+  <!-- Categorías negocio -->
+  <div class="form-section">
+    <h3>🏷 Categorías — Negocio</h3>
+    <ul class="config-list" id="list-cats-negocio"></ul>
+    <div class="config-add-row">
+      <input type="text" id="new-cat-negocio" placeholder="Nueva categoría negocio…">
+      <button class="btn btn-primary" onclick="agregarCat('negocio')">+ Agregar</button>
+    </div>
+  </div>
+
+  <!-- Medios de pago -->
+  <div class="form-section">
+    <h3>💳 Medios de pago</h3>
+    <ul class="config-list" id="list-medios"></ul>
+    <div class="config-add-row">
+      <input type="text" id="new-medio" placeholder="Nuevo medio de pago…">
+      <button class="btn btn-primary" onclick="agregarMedio()">+ Agregar</button>
+    </div>
+  </div>
+
 </div>
 
+</div><!-- /main -->
+
 <script>
-// ── CONSTANTES ────────────────────────────────────────────────
-const STORE='gastos_v1', STORE_P='gastos_periodo_v1';
-const CATS_P=['Alquiler','Servicios','Supermercado','Salud','Indumentaria personal','Transporte','Entretenimiento','Educación','Restaurantes','Otro'];
-const CATS_N=['Negocio-NERON','Negocio-Obras Sanitarias','Otro negocio'];
-const MEDIOS=['Tarjeta de crédito','Efectivo','Débito','Transferencia','Mercado Pago','Otro'];
-const MESES=['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre'];
-const CAT_COLOR={'Alquiler':'#79c0ff','Servicios':'#a5d6ff','Supermercado':'#56d364','Salud':'#f78166','Indumentaria personal':'#d2a8ff','Transporte':'#ffa657','Entretenimiento':'#ff7b72','Educación':'#58a6ff','Restaurantes':'#f0883e','Otro':'#8b949e','Negocio-NERON':'#ffab70','Negocio-Obras Sanitarias':'#d29922','Otro negocio':'#e3b341'};
+// ── DEFAULTS ──────────────────────────────────────────────────
+var DEFAULT_CATS_P=['Alquiler','Servicios','Supermercado','Salud','Indumentaria personal','Transporte','Entretenimiento','Educación','Restaurantes','Otro'];
+var DEFAULT_CATS_N=['Negocio-NERON','Negocio-Obras Sanitarias','Otro negocio'];
+var DEFAULT_MEDIOS=['Tarjeta de crédito','Efectivo','Débito','Transferencia','Mercado Pago','Otro'];
 
-let txs=[], review=[], periodo='', filtros={mes:'',tipo:'',cat:'',medio:'',q:''}, rF={mes:'',tipo:''}, chartM=null;
+// ── KEYS ──────────────────────────────────────────────────────
+var STORE='gastos_v1', STORE_P='gastos_periodo_v1', STORE_CFG='gastos_config_v1', STORE_FB='gastos_fb_v1';
 
-function cargar(){try{txs=JSON.parse(localStorage.getItem(STORE))||[];}catch{txs=[];}try{periodo=localStorage.getItem(STORE_P)||'';}catch{periodo='';}}
-function guardar(){localStorage.setItem(STORE,JSON.stringify(txs));}
-function uid(){return Date.now().toString(36)+Math.random().toString(36).slice(2,5);}
+// ── STATE ─────────────────────────────────────────────────────
+var txs=[], review=[], periodo='', filtros={mes:'',tipo:'',cat:'',medio:'',q:''}, rF={mes:'',tipo:''}, chartM=null;
+var config={catsPersonal:[].concat(DEFAULT_CATS_P),catsNegocio:[].concat(DEFAULT_CATS_N),medios:[].concat(DEFAULT_MEDIOS)};
+var tipoPagoActual='unico';
+var db=null;
 
-// ── PERIODO ───────────────────────────────────────────────────
-function renderPeriodo(){document.getElementById('periodo-display').textContent=periodo?(MESES[+periodo.split('-')[1]-1]+' '+periodo.split('-')[0]):'Sin definir';}
-function editarPeriodo(){document.getElementById('periodo-display').style.display='none';var i=document.getElementById('periodo-input');i.value=periodo||new Date().toISOString().slice(0,7);i.style.display='inline-block';i.focus();}
-function guardarPeriodo(v){periodo=v;localStorage.setItem(STORE_P,v);cancelarPeriodo();renderPeriodo();toast('Período actualizado','ok');}
-function cancelarPeriodo(){document.getElementById('periodo-input').style.display='none';document.getElementById('periodo-display').style.display='inline-block';}
+// ── CAT COLORS ────────────────────────────────────────────────
+var CAT_COLOR={'Alquiler':'#79c0ff','Servicios':'#a5d6ff','Supermercado':'#56d364','Salud':'#f78166','Indumentaria personal':'#d2a8ff','Transporte':'#ffa657','Entretenimiento':'#ff7b72','Educación':'#58a6ff','Restaurantes':'#f0883e','Otro':'#8b949e','Negocio-NERON':'#ffab70','Negocio-Obras Sanitarias':'#d29922','Otro negocio':'#e3b341'};
+var PALETTE=['#79c0ff','#56d364','#f78166','#d2a8ff','#ffa657','#ff7b72','#58a6ff','#f0883e','#e3b341','#ffab70','#a5d6ff','#8b949e'];
+function catColor(c){return CAT_COLOR[c]||(CAT_COLOR[c]=PALETTE[Object.keys(CAT_COLOR).length%PALETTE.length]);}
+
+// ── MESES ─────────────────────────────────────────────────────
+var MESES=['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre'];
+
+// ── FIREBASE ─────────────────────────────────────────────────
+function initFirebase(cfg){
+  try{
+    if(firebase.apps.length)firebase.apps[0].delete();
+    firebase.initializeApp(cfg);
+    db=firebase.firestore();
+    // test connection
+    db.collection('gastos').limit(1).get().then(function(){
+      document.getElementById('fb-dot').className='fb-dot ok';
+      document.getElementById('fb-status').className='fb-status ok';
+      document.getElementById('fb-status').textContent='✅ Conectado a Firebase';
+      toast('Firebase conectado','ok');
+      cargarDesdeFirebase();
+    }).catch(function(e){
+      document.getElementById('fb-dot').className='fb-dot err';
+      document.getElementById('fb-status').className='fb-status err';
+      document.getElementById('fb-status').textContent='❌ Error: '+e.message;
+      db=null;
+    });
+  }catch(e){
+    document.getElementById('fb-status').className='fb-status err';
+    document.getElementById('fb-status').textContent='❌ Config inválida: '+e.message;
+    db=null;
+  }
+}
+
+function guardarFbConfig(){
+  var raw=document.getElementById('fb-config-input').value.trim();
+  try{
+    var cfg=JSON.parse(raw);
+    localStorage.setItem(STORE_FB,raw);
+    initFirebase(cfg);
+  }catch(e){
+    document.getElementById('fb-status').className='fb-status err';
+    document.getElementById('fb-status').textContent='❌ JSON inválido: '+e.message;
+  }
+}
+
+function borrarFbConfig(){
+  localStorage.removeItem(STORE_FB);
+  db=null;
+  document.getElementById('fb-dot').className='fb-dot';
+  document.getElementById('fb-status').className='fb-status info';
+  document.getElementById('fb-status').textContent='Sin configurar — usando localStorage';
+  document.getElementById('fb-config-input').value='';
+  toast('Firebase desconectado');
+}
+
+async function cargarDesdeFirebase(){
+  if(!db)return;
+  try{
+    var snap=await db.collection('gastos').get();
+    var arr=[];snap.forEach(function(d){arr.push(d.data());});
+    if(arr.length){txs=arr;guardarLocal();renderTabla();}
+    // config
+    var cfgDoc=await db.collection('config').doc('settings').get();
+    if(cfgDoc.exists){var d=cfgDoc.data();if(d.catsPersonal)config.catsPersonal=d.catsPersonal;if(d.catsNegocio)config.catsNegocio=d.catsNegocio;if(d.medios)config.medios=d.medios;if(d.periodo)periodo=d.periodo;guardarConfigLocal();renderPeriodo();}
+  }catch(e){console.warn('Firebase load error',e);}
+}
+
+async function guardarEnFirebase(){
+  if(!db)return;
+  try{
+    var batch=db.batch();
+    // clear not needed — we upsert by id
+    txs.forEach(function(t){batch.set(db.collection('gastos').doc(t.id),t);});
+    await batch.commit();
+  }catch(e){console.warn('Firebase save error',e);}
+}
+
+async function borrarTxFirebase(id){
+  if(!db)return;
+  try{await db.collection('gastos').doc(id).delete();}catch(e){console.warn(e);}
+}
+
+async function guardarConfigFirebase(){
+  if(!db)return;
+  try{await db.collection('config').doc('settings').set({catsPersonal:config.catsPersonal,catsNegocio:config.catsNegocio,medios:config.medios,periodo:periodo});}catch(e){console.warn(e);}
+}
+
+// ── LOCAL STORAGE ─────────────────────────────────────────────
+function cargarLocal(){
+  try{txs=JSON.parse(localStorage.getItem(STORE))||[];}catch{txs=[];}
+  try{periodo=localStorage.getItem(STORE_P)||'';}catch{periodo='';}
+  try{var c=JSON.parse(localStorage.getItem(STORE_CFG));if(c){if(c.catsPersonal)config.catsPersonal=c.catsPersonal;if(c.catsNegocio)config.catsNegocio=c.catsNegocio;if(c.medios)config.medios=c.medios;}}catch{}
+}
+function guardarLocal(){localStorage.setItem(STORE,JSON.stringify(txs));}
+function guardarConfigLocal(){localStorage.setItem(STORE_CFG,JSON.stringify(config));if(periodo)localStorage.setItem(STORE_P,periodo);}
+function guardar(){guardarLocal();guardarEnFirebase();}
+function guardarConfig(){guardarConfigLocal();guardarConfigFirebase();}
 
 // ── UTILS ─────────────────────────────────────────────────────
 function fmt$(n,cur){cur=cur||'ARS';return(cur==='USD'?'US$ ':'$ ')+Math.abs(n).toLocaleString('es-AR',{minimumFractionDigits:2,maximumFractionDigits:2});}
 function fmtF(d){if(!d)return'—';var p=d.split('-');return p[2]+'/'+p[1]+'/'+p[0];}
 function ymLabel(ym){if(!ym)return'';var p=ym.split('-');return['Ene','Feb','Mar','Abr','May','Jun','Jul','Ago','Sep','Oct','Nov','Dic'][+p[1]-1]+' '+p[0];}
 function esc(s){return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');}
-function setCats(id,tipo,sel){var el=document.getElementById(id);sel=sel||'';el.innerHTML=(tipo==='negocio'?CATS_N:CATS_P).map(function(c){return'<option value="'+c+'"'+(c===sel?' selected':'')+'>'+c+'</option>';}).join('');}
-function catOpts(tipo,sel){return(tipo==='negocio'?CATS_N:CATS_P).map(function(c){return'<option value="'+c+'"'+(c===sel?' selected':'')+'>'+c+'</option>';}).join('');}
+function uid(){return Date.now().toString(36)+Math.random().toString(36).slice(2,5);}
+function setCats(id,tipo,sel){var el=document.getElementById(id);sel=sel||'';var cats=(tipo==='negocio'?config.catsNegocio:config.catsPersonal);el.innerHTML=cats.map(function(c){return'<option value="'+esc(c)+'"'+(c===sel?' selected':'')+'>'+c+'</option>';}).join('');}
+function catOpts(tipo,sel){return(tipo==='negocio'?config.catsNegocio:config.catsPersonal).map(function(c){return'<option value="'+esc(c)+'"'+(c===sel?' selected':'')+'>'+c+'</option>';}).join('');}
+function medioOpts(sel){return config.medios.map(function(m){return'<option value="'+esc(m)+'"'+(m===sel?' selected':'')+'>'+m+'</option>';}).join('');}
 function toast(msg,type){var el=document.getElementById('toast');el.textContent=msg;el.className='show'+(type?' '+type:'');clearTimeout(el._t);el._t=setTimeout(function(){el.className='';},3500);}
-function parseJSON(raw){
-  var clean=raw.trim().replace(/^```[a-z]*\n?/i,'').replace(/\n?```$/,'').trim();
-  var s=clean.indexOf('['),e=clean.lastIndexOf(']');
-  if(s>=0&&e>s)clean=clean.slice(s,e+1);
-  return JSON.parse(clean);
+function parseJSON(raw){var clean=raw.trim().replace(/^```[a-z]*\n?/i,'').replace(/\n?```$/,'').trim();var s=clean.indexOf('['),e=clean.lastIndexOf(']');if(s>=0&&e>s)clean=clean.slice(s,e+1);return JSON.parse(clean);}
+
+// ── TIPO PAGO ─────────────────────────────────────────────────
+function setTipoPago(tp){
+  tipoPagoActual=tp;
+  document.querySelectorAll('.tipo-pago-btn').forEach(function(b){b.classList.toggle('active',b.dataset.tp===tp);});
+  document.getElementById('cuotas-fields').style.display=(tp==='cuotas'?'block':'none');
 }
+
+// ── PERIODO ───────────────────────────────────────────────────
+function renderPeriodo(){document.getElementById('periodo-display').textContent=periodo?(MESES[+periodo.split('-')[1]-1]+' '+periodo.split('-')[0]):'Sin definir';}
+function editarPeriodo(){document.getElementById('periodo-display').style.display='none';var i=document.getElementById('periodo-input');i.value=periodo||new Date().toISOString().slice(0,7);i.style.display='inline-block';i.focus();}
+function guardarPeriodo(v){periodo=v;guardarConfig();cancelarPeriodo();renderPeriodo();toast('Período actualizado','ok');}
+function cancelarPeriodo(){document.getElementById('periodo-input').style.display='none';document.getElementById('periodo-display').style.display='inline-block';}
 
 // ── FILTROS ───────────────────────────────────────────────────
 function getFiltered(){
@@ -294,12 +494,15 @@ function renderTabla(){
   if(!data.length){tbody.innerHTML='';empty.style.display='block';wrap.style.display='none';return;}
   empty.style.display='none';wrap.style.display='block';
   tbody.innerHTML=data.map(function(t){
-    return '<tr><td style="white-space:nowrap;color:var(--text2);font-size:12px">'+fmtF(t.fecha)+'</td><td style="max-width:240px"><input class="ei" value="'+esc(t.descripcion)+'" style="min-width:130px" onchange="editTx(\''+t.id+'\',\'descripcion\',this.value)"></td><td style="text-align:right;white-space:nowrap"><span class="amount '+(t.monto>=0?'pos':'neg')+'">'+fmt$(t.monto,t.moneda)+'</span>'+(t.moneda!=='ARS'?'<br><span style="font-size:10px;color:var(--text3)">'+t.moneda+'</span>':'')+'</td><td><select class="es" onchange="editTipo(\''+t.id+'\',this.value)"><option value="personal"'+(t.tipo==='personal'?' selected':'')+'>Personal</option><option value="negocio"'+(t.tipo==='negocio'?' selected':'')+'>Negocio</option></select></td><td><select class="es" id="ecat-'+t.id+'" onchange="editTx(\''+t.id+'\',\'categoria\',this.value)">'+catOpts(t.tipo,t.categoria)+'</select></td><td><select class="es" onchange="editTx(\''+t.id+'\',\'medio\',this.value)">'+MEDIOS.map(function(m){return'<option value="'+m+'"'+(m===t.medio?' selected':'')+'>'+m+'</option>';}).join('')+'</select></td><td style="max-width:140px"><input class="ei" value="'+esc(t.notas||'')+'" placeholder="—" style="min-width:80px" onchange="editTx(\''+t.id+'\',\'notas\',this.value)"></td><td><button class="btn-del" onclick="eliminar(\''+t.id+'\')">🗑</button></td></tr>';
+    var pagoCell='—';
+    if(t.tipoPago==='cuotas'&&t.totalCuotas)pagoCell='<span class="cuota-badge">'+t.cuotaActual+'/'+t.totalCuotas+'</span>';
+    else if(t.tipoPago==='recurrente')pagoCell='<span class="recurrente-badge">🔄 Recurrente</span>';
+    return '<tr><td style="white-space:nowrap;color:var(--text2);font-size:12px">'+fmtF(t.fecha)+'</td><td style="max-width:240px"><input class="ei" value="'+esc(t.descripcion)+'" style="min-width:130px" onchange="editTx(\''+t.id+'\',\'descripcion\',this.value)"></td><td style="text-align:right;white-space:nowrap"><span class="amount '+(t.monto>=0?'pos':'neg')+'">'+fmt$(t.monto,t.moneda)+'</span>'+(t.moneda!=='ARS'?'<br><span style="font-size:10px;color:var(--text3)">'+t.moneda+'</span>':'')+'</td><td><select class="es" onchange="editTipo(\''+t.id+'\',this.value)"><option value="personal"'+(t.tipo==='personal'?' selected':'')+'>Personal</option><option value="negocio"'+(t.tipo==='negocio'?' selected':'')+'>Negocio</option></select></td><td><select class="es" id="ecat-'+t.id+'" onchange="editTx(\''+t.id+'\',\'categoria\',this.value)">'+catOpts(t.tipo,t.categoria)+'</select></td><td><select class="es" onchange="editTx(\''+t.id+'\',\'medio\',this.value)">'+medioOpts(t.medio)+'</select></td><td>'+pagoCell+'</td><td style="max-width:140px"><input class="ei" value="'+esc(t.notas||'')+'" placeholder="—" style="min-width:80px" onchange="editTx(\''+t.id+'\',\'notas\',this.value)"></td><td><button class="btn-del" onclick="eliminar(\''+t.id+'\')">🗑</button></td></tr>';
   }).join('');
 }
 function editTx(id,campo,val){var t=txs.find(function(t){return t.id===id;});if(t){t[campo]=val;guardar();renderTotals(getFiltered(),'totals-gastos');}}
-function editTipo(id,tipo){var t=txs.find(function(t){return t.id===id;});if(!t)return;t.tipo=tipo;t.categoria=tipo==='negocio'?CATS_N[0]:CATS_P[0];guardar();var s=document.getElementById('ecat-'+id);if(s)s.innerHTML=catOpts(tipo,t.categoria);renderTotals(getFiltered(),'totals-gastos');}
-function eliminar(id){if(!confirm('¿Eliminar esta transacción?'))return;txs=txs.filter(function(t){return t.id!==id;});guardar();renderTabla();}
+function editTipo(id,tipo){var t=txs.find(function(t){return t.id===id;});if(!t)return;t.tipo=tipo;t.categoria=tipo==='negocio'?config.catsNegocio[0]:config.catsPersonal[0];guardar();var s=document.getElementById('ecat-'+id);if(s)s.innerHTML=catOpts(tipo,t.categoria);renderTotals(getFiltered(),'totals-gastos');}
+function eliminar(id){if(!confirm('¿Eliminar esta transacción?'))return;txs=txs.filter(function(t){return t.id!==id;});guardar();borrarTxFirebase(id);renderTabla();}
 
 // ── FORM MANUAL ───────────────────────────────────────────────
 function guardarManual(){
@@ -314,8 +517,14 @@ function guardarManual(){
   if(!descripcion)return toast('Ingresá una descripción','err');
   if(!fecha)return toast('Seleccioná una fecha','err');
   if(!monto||isNaN(monto))return toast('Ingresá un monto válido','err');
-  txs.push({id:uid(),fecha:fecha,descripcion:descripcion,monto:monto,moneda:moneda,tipo:tipo,categoria:categoria,medio:medio,notas:notas,fuente:'manual',creadoEn:new Date().toISOString()});
-  guardar();limpiarForm();renderTabla();toast('Gasto guardado','ok');switchTab('gastos');
+  var tx={id:uid(),fecha:fecha,descripcion:descripcion,monto:monto,moneda:moneda,tipo:tipo,categoria:categoria,medio:medio,notas:notas,tipoPago:tipoPagoActual,fuente:'manual',creadoEn:new Date().toISOString()};
+  if(tipoPagoActual==='cuotas'){
+    var total=parseInt(document.getElementById('in-total-cuotas').value)||0;
+    var actual=parseInt(document.getElementById('in-cuota-actual').value)||1;
+    if(!total)return toast('Ingresá el total de cuotas','err');
+    tx.totalCuotas=total;tx.cuotaActual=actual;
+  }
+  txs.push(tx);guardar();limpiarForm();renderTabla();toast('Gasto guardado','ok');switchTab('gastos');
 }
 function limpiarForm(){
   document.getElementById('in-fecha').value=new Date().toISOString().slice(0,10);
@@ -324,60 +533,54 @@ function limpiarForm(){
   document.getElementById('in-moneda').value='ARS';
   document.getElementById('in-tipo').value='personal';
   setCats('in-cat','personal');
+  document.getElementById('in-medio').innerHTML=medioOpts('Efectivo');
   document.getElementById('in-medio').value='Efectivo';
+  document.getElementById('in-total-cuotas').value='';
+  document.getElementById('in-cuota-actual').value='';
+  setTipoPago('unico');
 }
 
 // ── IMPORTAR JSON ─────────────────────────────────────────────
 function importarJSON(){
   var raw=document.getElementById('json-import-area').value.trim();
-  var errEl=document.getElementById('error-json');
-  errEl.style.display='none';
+  var errEl=document.getElementById('error-json');errEl.style.display='none';
   if(!raw){document.getElementById('error-json-msg').textContent='Pegá el JSON primero.';errEl.style.display='block';return;}
   var parsed;
-  try{
-    parsed=parseJSON(raw);
-    if(!Array.isArray(parsed)||!parsed.length)throw new Error('Array vacío o inválido');
-  }catch(e){document.getElementById('error-json-msg').textContent='JSON inválido: '+e.message;errEl.style.display='block';return;}
-  review=parsed.map(function(t){return{id:uid(),fecha:t.fecha||'',descripcion:t.descripcion||t.description||'',monto:parseFloat(t.monto||t.amount||0),moneda:t.moneda||t.currency||'ARS',tipo:t.tipo||t.type||'personal',categoria:t.categoria||t.category||'Otro',medio:t.medio||'Tarjeta de crédito',notas:t.notas||'',fuente:'json',creadoEn:new Date().toISOString()};});
+  try{parsed=parseJSON(raw);if(!Array.isArray(parsed)||!parsed.length)throw new Error('Array vacío o inválido');}
+  catch(e){document.getElementById('error-json-msg').textContent='JSON inválido: '+e.message;errEl.style.display='block';return;}
+  review=parsed.map(function(t){return{id:uid(),fecha:t.fecha||'',descripcion:t.descripcion||t.description||'',monto:parseFloat(t.monto||t.amount||0),moneda:t.moneda||t.currency||'ARS',tipo:t.tipo||t.type||'personal',categoria:t.categoria||t.category||'Otro',medio:t.medio||'Tarjeta de crédito',notas:t.notas||'',tipoPago:t.tipoPago||'unico',fuente:'json',creadoEn:new Date().toISOString()};});
   document.getElementById('json-import-area').value='';
   renderReview('Importación ('+review.length+' transacciones)');
   toast(review.length+' transacciones listas para revisar','ok');
   document.getElementById('review-area').scrollIntoView({behavior:'smooth'});
 }
-
 function renderReview(fname){
   document.getElementById('review-area').style.display='block';
   document.getElementById('review-meta').innerHTML='<strong>'+esc(fname)+'</strong> — Revisá y corregí antes de guardar.';
   document.getElementById('review-tbody').innerHTML=review.map(function(t,i){
-    return '<tr><td><input type="checkbox" class="rchk" data-i="'+i+'" checked></td><td><input class="ri" type="date" value="'+(t.fecha||'')+'" onchange="review['+i+'].fecha=this.value" style="width:130px"></td><td><input class="ri" type="text" value="'+esc(t.descripcion)+'" onchange="review['+i+'].descripcion=this.value" style="width:220px"></td><td style="text-align:right;white-space:nowrap"><span class="amount '+(t.monto>=0?'pos':'neg')+'">'+fmt$(t.monto,t.moneda)+'</span></td><td><select class="ri" onchange="editRevTipo('+i+',this.value)"><option value="personal"'+(t.tipo==='personal'?' selected':'')+'>Personal</option><option value="negocio"'+(t.tipo==='negocio'?' selected':'')+'>Negocio</option></select></td><td><select class="ri" id="rcat-'+i+'" onchange="review['+i+'].categoria=this.value">'+catOpts(t.tipo,t.categoria)+'</select></td><td><select class="ri" onchange="review['+i+'].medio=this.value">'+MEDIOS.map(function(m){return'<option value="'+m+'"'+(m===t.medio?' selected':'')+'>'+m+'</option>';}).join('')+'</select></td></tr>';
+    return '<tr><td><input type="checkbox" class="rchk" data-i="'+i+'" checked></td><td><input class="ri" type="date" value="'+(t.fecha||'')+'" onchange="review['+i+'].fecha=this.value" style="width:130px"></td><td><input class="ri" type="text" value="'+esc(t.descripcion)+'" onchange="review['+i+'].descripcion=this.value" style="width:220px"></td><td style="text-align:right;white-space:nowrap"><span class="amount '+(t.monto>=0?'pos':'neg')+'">'+fmt$(t.monto,t.moneda)+'</span></td><td><select class="ri" onchange="editRevTipo('+i+',this.value)"><option value="personal"'+(t.tipo==='personal'?' selected':'')+'>Personal</option><option value="negocio"'+(t.tipo==='negocio'?' selected':'')+'>Negocio</option></select></td><td><select class="ri" id="rcat-'+i+'" onchange="review['+i+'].categoria=this.value">'+catOpts(t.tipo,t.categoria)+'</select></td><td><select class="ri" onchange="review['+i+'].medio=this.value">'+medioOpts(t.medio)+'</select></td></tr>';
   }).join('');
   document.getElementById('chk-all').checked=true;
 }
-function editRevTipo(i,tipo){review[i].tipo=tipo;review[i].categoria=tipo==='negocio'?CATS_N[0]:CATS_P[0];var s=document.getElementById('rcat-'+i);if(s)s.innerHTML=catOpts(tipo,review[i].categoria);}
+function editRevTipo(i,tipo){review[i].tipo=tipo;review[i].categoria=tipo==='negocio'?config.catsNegocio[0]:config.catsPersonal[0];var s=document.getElementById('rcat-'+i);if(s)s.innerHTML=catOpts(tipo,review[i].categoria);}
 function toggleAll(c){document.querySelectorAll('.rchk').forEach(function(cb){cb.checked=c;});}
 function guardarReview(){
   var sel=[...document.querySelectorAll('.rchk')].filter(function(cb){return cb.checked;}).map(function(cb){return+cb.dataset.i;});
   if(!sel.length)return toast('Seleccioná al menos una','err');
   txs.push.apply(txs,sel.map(function(i){return review[i];}));
-  guardar();descartarReview();renderTabla();
-  toast(sel.length+' transacciones guardadas','ok');switchTab('gastos');
+  guardar();descartarReview();renderTabla();toast(sel.length+' transacciones guardadas','ok');switchTab('gastos');
 }
 function descartarReview(){review=[];document.getElementById('review-area').style.display='none';}
 
-// ── BACKUP / RESTAURAR ────────────────────────────────────────
+// ── BACKUP ────────────────────────────────────────────────────
 function exportJSON(){
   if(!txs.length)return toast('Sin datos para exportar','err');
-  var data=JSON.stringify({version:1,exportado:new Date().toISOString(),periodo:periodo,transacciones:txs},null,2);
-  var a=document.createElement('a');
-  a.href=URL.createObjectURL(new Blob([data],{type:'application/json'}));
-  a.download='backup-gastos-'+new Date().toISOString().slice(0,10)+'.json';
-  a.click();
-  toast('Backup exportado','ok');
+  var data=JSON.stringify({version:1,exportado:new Date().toISOString(),periodo:periodo,config:config,transacciones:txs},null,2);
+  var a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data],{type:'application/json'}));a.download='backup-gastos-'+new Date().toISOString().slice(0,10)+'.json';a.click();toast('Backup exportado','ok');
 }
 function restaurarBackup(){
   var raw=document.getElementById('backup-area').value.trim();
-  var errEl=document.getElementById('error-backup');
-  errEl.style.display='none';
+  var errEl=document.getElementById('error-backup');errEl.style.display='none';
   if(!raw){document.getElementById('error-backup-msg').textContent='Pegá el backup primero.';errEl.style.display='block';return;}
   try{
     var data=JSON.parse(raw);
@@ -385,10 +588,11 @@ function restaurarBackup(){
     if(!Array.isArray(arr))throw new Error('Formato no reconocido');
     if(!confirm('Esto reemplazará TODOS los datos actuales ('+txs.length+' transacciones). ¿Continuar?'))return;
     txs=arr;
-    if(data.periodo)periodo=data.periodo;
-    guardar();if(data.periodo)localStorage.setItem(STORE_P,periodo);
+    if(data.periodo){periodo=data.periodo;}
+    if(data.config){if(data.config.catsPersonal)config.catsPersonal=data.config.catsPersonal;if(data.config.catsNegocio)config.catsNegocio=data.config.catsNegocio;if(data.config.medios)config.medios=data.config.medios;}
+    guardar();guardarConfig();
     document.getElementById('backup-area').value='';
-    renderPeriodo();renderTabla();
+    renderPeriodo();renderTabla();renderConfigLists();
     toast(txs.length+' transacciones restauradas','ok');switchTab('gastos');
   }catch(e){document.getElementById('error-backup-msg').textContent='Error: '+e.message;errEl.style.display='block';}
 }
@@ -396,10 +600,9 @@ function restaurarBackup(){
 // ── CSV ───────────────────────────────────────────────────────
 function exportCSV(){
   var data=getFiltered();if(!data.length)return toast('Sin datos','err');
-  var rows=data.map(function(t){return[t.fecha,t.descripcion,t.monto,t.moneda,t.tipo,t.categoria,t.medio,t.notas||''].map(function(v){return'"'+String(v||'').replace(/"/g,'""')+'"';}).join(',');});
-  var csv=['Fecha,Descripción,Monto,Moneda,Tipo,Categoría,Medio,Notas'].concat(rows).join('\n');
-  var a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['﻿'+csv],{type:'text/csv;charset=utf-8;'}));a.download='gastos_'+new Date().toISOString().slice(0,10)+'.csv';a.click();
-  toast('CSV exportado','ok');
+  var rows=data.map(function(t){return[t.fecha,t.descripcion,t.monto,t.moneda,t.tipo,t.categoria,t.medio,t.tipoPago||'unico',t.cuotaActual||'',t.totalCuotas||'',t.notas||''].map(function(v){return'"'+String(v||'').replace(/"/g,'""')+'"';}).join(',');});
+  var csv=['Fecha,Descripción,Monto,Moneda,Tipo,Categoría,Medio,TipoPago,CuotaActual,TotalCuotas,Notas'].concat(rows).join('\n');
+  var a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['﻿'+csv],{type:'text/csv;charset=utf-8;'}));a.download='gastos_'+new Date().toISOString().slice(0,10)+'.csv';a.click();toast('CSV exportado','ok');
 }
 
 // ── RESUMEN ───────────────────────────────────────────────────
@@ -407,8 +610,8 @@ function renderResumen(){
   llenarFiltros();
   var data=txs.filter(function(t){if(rF.mes&&(t.fecha||'').slice(0,7)!==rF.mes)return false;if(rF.tipo&&t.tipo!==rF.tipo)return false;return t.monto>0;});
   renderTotals(data,'totals-resumen');
-  renderCatList(data.filter(function(t){return t.tipo==='personal';}), 'lista-personal', CATS_P);
-  renderCatList(data.filter(function(t){return t.tipo==='negocio';}), 'lista-negocio', CATS_N);
+  renderCatList(data.filter(function(t){return t.tipo==='personal';}), 'lista-personal', config.catsPersonal);
+  renderCatList(data.filter(function(t){return t.tipo==='negocio';}), 'lista-negocio', config.catsNegocio);
   renderChartMensual(txs.filter(function(t){return t.monto>0;}));
 }
 function renderCatList(data,id,cats){
@@ -417,10 +620,7 @@ function renderCatList(data,id,cats){
   var max=Math.max.apply(null,Object.values(totals).concat([1]));
   var sorted=cats.filter(function(c){return totals[c];}).sort(function(a,b){return totals[b]-totals[a];});
   if(!sorted.length){el.innerHTML='<li style="color:var(--text3);font-size:13px">Sin datos</li>';return;}
-  el.innerHTML=sorted.map(function(c){
-    var col=CAT_COLOR[c]||'#8b949e';
-    return'<li><div class="cat-dot" style="background:'+col+'"></div><div class="cat-name">'+c+'</div><div class="cat-bar-wrap"><div class="cat-bar" style="width:'+((totals[c]/max)*100).toFixed(1)+'%;background:'+col+'"></div></div><div class="cat-amount" style="color:'+col+'">'+fmt$(totals[c])+'</div></li>';
-  }).join('');
+  el.innerHTML=sorted.map(function(c){var col=catColor(c);return'<li><div class="cat-dot" style="background:'+col+'"></div><div class="cat-name">'+esc(c)+'</div><div class="cat-bar-wrap"><div class="cat-bar" style="width:'+((totals[c]/max)*100).toFixed(1)+'%;background:'+col+'"></div></div><div class="cat-amount" style="color:'+col+'">'+fmt$(totals[c])+'</div></li>';}).join('');
 }
 function renderChartMensual(data){
   var byM={};data.forEach(function(t){var ym=(t.fecha||'').slice(0,7);if(!ym)return;if(!byM[ym])byM[ym]={personal:0,negocio:0};byM[ym][t.tipo]=(byM[ym][t.tipo]||0)+t.monto;});
@@ -429,11 +629,74 @@ function renderChartMensual(data){
   chartM=new Chart(document.getElementById('chart-mensual'),{type:'bar',data:{labels:meses.map(ymLabel),datasets:[{label:'Personal',data:meses.map(function(m){return byM[m]?byM[m].personal:0;}),backgroundColor:'rgba(88,166,255,.5)',borderColor:'#58a6ff',borderWidth:1},{label:'Negocio',data:meses.map(function(m){return byM[m]?byM[m].negocio:0;}),backgroundColor:'rgba(210,153,34,.5)',borderColor:'#d29922',borderWidth:1}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{labels:{color:'#c9d1d9',font:{size:12}}},tooltip:{callbacks:{label:function(ctx){return' '+ctx.dataset.label+': '+fmt$(ctx.raw);}}}},scales:{x:{stacked:true,ticks:{color:'#8b949e'},grid:{color:'#21262d'}},y:{stacked:true,ticks:{color:'#8b949e',callback:function(v){return'$'+v.toLocaleString('es-AR');}},grid:{color:'#21262d'}}}}});
 }
 
+// ── CONFIG LISTAS ─────────────────────────────────────────────
+function renderConfigLists(){
+  renderConfigList('list-cats-personal',config.catsPersonal,function(i){eliminarCat('personal',i);},function(i,v){editarCat('personal',i,v);});
+  renderConfigList('list-cats-negocio',config.catsNegocio,function(i){eliminarCat('negocio',i);},function(i,v){editarCat('negocio',i,v);});
+  renderConfigList('list-medios',config.medios,function(i){eliminarMedio(i);},function(i,v){editarMedio(i,v);});
+  var fbRaw=localStorage.getItem(STORE_FB);
+  if(fbRaw)document.getElementById('fb-config-input').value=fbRaw;
+}
+function renderConfigList(id,arr,onDel,onEdit){
+  var el=document.getElementById(id);
+  el.innerHTML=arr.map(function(item,i){
+    return '<li class="config-item"><span class="config-item-label" id="lbl-'+id+'-'+i+'">'+esc(item)+'</span><input class="config-item-input" id="inp-'+id+'-'+i+'" value="'+esc(item)+'" style="display:none"><button class="btn btn-sm" onclick="toggleEdit(\''+id+'\','+i+')">✏️</button><button class="btn btn-sm" id="save-'+id+'-'+i+'" style="display:none" onclick="saveEdit(\''+id+'\','+i+',this)">✅</button><button class="btn btn-sm btn-danger" onclick="onDelArr'+id+'('+i+')">🗑</button></li>';
+  }).join('');
+  // attach del handlers inline
+  arr.forEach(function(_,i){
+    var delBtn=el.querySelectorAll('.btn-danger')[i];
+    delBtn.onclick=function(){onDel(i);};
+    var saveBtn=el.querySelector('#save-'+id+'-'+i);
+    if(saveBtn)saveBtn.onclick=function(){
+      var v=document.getElementById('inp-'+id+'-'+i).value.trim();
+      if(v)onEdit(i,v);
+      toggleEdit(id,i);
+    };
+  });
+}
+function toggleEdit(id,i){
+  var lbl=document.getElementById('lbl-'+id+'-'+i);
+  var inp=document.getElementById('inp-'+id+'-'+i);
+  var save=document.getElementById('save-'+id+'-'+i);
+  var editing=inp.style.display==='none';
+  lbl.style.display=editing?'none':'inline';
+  inp.style.display=editing?'inline-block':'none';
+  save.style.display=editing?'inline-flex':'none';
+  if(editing)inp.focus();
+}
+function editarCat(tipo,i,val){if(tipo==='personal')config.catsPersonal[i]=val;else config.catsNegocio[i]=val;guardarConfig();renderConfigLists();setCats('in-cat',document.getElementById('in-tipo').value);}
+function eliminarCat(tipo,i){
+  var arr=tipo==='personal'?config.catsPersonal:config.catsNegocio;
+  if(arr.length<=1)return toast('Debe quedar al menos una categoría','err');
+  if(!confirm('¿Eliminar "'+arr[i]+'"?'))return;
+  arr.splice(i,1);guardarConfig();renderConfigLists();setCats('in-cat',document.getElementById('in-tipo').value);
+}
+function agregarCat(tipo){
+  var id='new-cat-'+tipo;var val=document.getElementById(id).value.trim();
+  if(!val)return toast('Ingresá un nombre','err');
+  var arr=tipo==='personal'?config.catsPersonal:config.catsNegocio;
+  if(arr.includes(val))return toast('Ya existe','err');
+  arr.push(val);document.getElementById(id).value='';guardarConfig();renderConfigLists();toast('Categoría agregada','ok');
+}
+function editarMedio(i,val){config.medios[i]=val;guardarConfig();renderConfigLists();}
+function eliminarMedio(i){
+  if(config.medios.length<=1)return toast('Debe quedar al menos uno','err');
+  if(!confirm('¿Eliminar "'+config.medios[i]+'"?'))return;
+  config.medios.splice(i,1);guardarConfig();renderConfigLists();
+}
+function agregarMedio(){
+  var val=document.getElementById('new-medio').value.trim();
+  if(!val)return toast('Ingresá un nombre','err');
+  if(config.medios.includes(val))return toast('Ya existe','err');
+  config.medios.push(val);document.getElementById('new-medio').value='';guardarConfig();renderConfigLists();toast('Medio agregado','ok');
+}
+
 // ── TABS ──────────────────────────────────────────────────────
 function switchTab(name){
   document.querySelectorAll('.nav-tab').forEach(function(t){t.classList.toggle('active',t.dataset.tab===name);});
   document.querySelectorAll('.tab-content').forEach(function(t){t.classList.toggle('active',t.id==='tab-'+name);});
   if(name==='resumen')renderResumen();
+  if(name==='config')renderConfigLists();
 }
 document.querySelectorAll('.nav-tab').forEach(function(t){t.addEventListener('click',function(){switchTab(t.dataset.tab);});});
 document.getElementById('f-mes').addEventListener('change',function(e){filtros.mes=e.target.value;renderTabla();});
@@ -445,9 +708,12 @@ document.getElementById('r-mes').addEventListener('change',function(e){rF.mes=e.
 document.getElementById('r-tipo').addEventListener('change',function(e){rF.tipo=e.target.value;renderResumen();});
 
 // ── INIT ──────────────────────────────────────────────────────
-cargar();
+cargarLocal();
+var fbRaw=localStorage.getItem(STORE_FB);
+if(fbRaw){try{initFirebase(JSON.parse(fbRaw));}catch(e){console.warn('Firebase init failed',e);}}
 document.getElementById('in-fecha').value=new Date().toISOString().slice(0,10);
 setCats('in-cat','personal');
+document.getElementById('in-medio').innerHTML=medioOpts('Efectivo');
 renderPeriodo();
 renderTabla();
 </script>
