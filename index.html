@@ -89,6 +89,24 @@ tbody td{padding:8px 12px;font-size:13px;vertical-align:middle}
 .cat-bar-wrap{flex:2;background:var(--bg3);border-radius:3px;height:5px;overflow:hidden}
 .cat-bar{height:100%;border-radius:3px}
 .cat-amount{font-size:12px;font-weight:600;min-width:85px;text-align:right;font-variant-numeric:tabular-nums}
+/* Mes */
+.mes-nav{display:flex;align-items:center;gap:10px;margin-bottom:16px;flex-wrap:wrap}
+.mes-titulo{font-size:20px;font-weight:700;min-width:190px;text-align:center}
+.mes-estado{font-size:12px;padding:3px 10px;border-radius:12px;background:var(--bg3);color:var(--text2)}
+.mes-estado.ok{background:rgba(63,185,80,.12);color:var(--ok)}
+.card-row{display:flex;align-items:center;gap:14px;padding:12px 14px;background:var(--bg3);border:1px solid var(--border);border-radius:8px;margin-bottom:8px;flex-wrap:wrap}
+.card-row.pagada{border-color:rgba(63,185,80,.45)}
+.card-name{font-weight:600;min-width:150px}
+.card-vto{font-size:12px;color:var(--text2);min-width:110px}
+.card-amt{font-size:17px;font-weight:700;font-variant-numeric:tabular-nums;margin-left:auto;text-align:right}
+.card-sub{font-size:11px;color:var(--text3);font-weight:400}
+.est-badge{font-size:10px;color:var(--accent);background:rgba(88,166,255,.1);border:1px dashed rgba(88,166,255,.4);border-radius:4px;padding:1px 6px}
+tr.est td{color:var(--text2);font-style:italic}
+.proy-table{width:100%;margin-top:12px;font-size:12px}
+.proy-table td,.proy-table th{padding:5px 8px;text-align:right}
+.proy-table td:first-child,.proy-table th:first-child{text-align:left}
+.proy-table tr.sel td{color:var(--accent);font-weight:600}
+.hint{font-size:12px;color:var(--text2);margin-top:2px}
 /* Config */
 .config-list{list-style:none;display:flex;flex-direction:column;gap:6px;margin-bottom:14px}
 .config-item{display:flex;align-items:center;gap:8px;padding:8px 10px;background:var(--bg3);border:1px solid var(--border);border-radius:6px}
@@ -125,26 +143,54 @@ textarea.json-area:focus{outline:none;border-color:var(--accent)}
 
 <nav class="nav">
   <div class="nav-title">💰 Gastos Personales</div>
-  <div class="nav-tab active" data-tab="gastos">Gastos <span class="nav-count" id="cnt">0</span></div>
+  <div class="nav-tab active" data-tab="mes">📅 Mes</div>
+  <div class="nav-tab" data-tab="gastos">Movimientos <span class="nav-count" id="cnt">0</span></div>
   <div class="nav-tab" data-tab="agregar">＋ Agregar</div>
-  <div class="nav-tab" data-tab="importar">📥 Importar</div>
-  <div class="nav-tab" data-tab="resumen">Resumen</div>
   <div class="nav-tab" data-tab="config">⚙️ Config</div>
-  <div class="periodo-badge">
-    <span class="periodo-label">Período activo</span>
-    <span class="periodo-value" id="periodo-display" onclick="editarPeriodo()">Sin definir</span>
-    <input type="month" id="periodo-input" class="periodo-input" style="display:none" onchange="guardarPeriodo(this.value)" onblur="cancelarPeriodo()">
-    <div class="fb-dot" id="fb-dot" title="Firebase"></div>
-  </div>
+  <div style="margin-left:auto;display:flex;align-items:center"><div class="fb-dot" id="fb-dot" title="Firebase"></div></div>
 </nav>
 
 <div class="main">
 
+<!-- MES -->
+<div id="tab-mes" class="tab-content active">
+  <div class="mes-nav">
+    <button class="btn" onclick="moverMes(-1)">◀</button>
+    <div class="mes-titulo" id="mes-titulo"></div>
+    <button class="btn" onclick="moverMes(1)">▶</button>
+    <button class="btn btn-sm" onclick="irHoy()">Hoy</button>
+    <span class="mes-estado" id="mes-estado"></span>
+  </div>
+  <div class="totals-bar" id="totals-mes"></div>
+  <div class="form-section">
+    <h3>💳 A pagar este mes</h3>
+    <div id="tarjetas-mes"></div>
+    <p class="hint">Los montos marcados como <span class="est-badge">estimado</span> salen de las cuotas que quedan y de los gastos recurrentes del mes anterior. Cuando cargás el gasto real, reemplaza al estimado.</p>
+  </div>
+  <div class="chart-card" style="margin-bottom:20px">
+    <h3>Próximos 6 meses — lo que ya tenés comprometido</h3>
+    <div class="chart-container"><canvas id="chart-proy"></canvas></div>
+    <div id="tabla-proy" style="overflow-x:auto"></div>
+  </div>
+  <div class="resumen-grid" style="margin-top:0;margin-bottom:20px">
+    <div class="chart-card"><h3>En qué se va — Personal</h3><ul class="cat-list" id="lista-personal"></ul></div>
+    <div class="chart-card"><h3>En qué se va — Negocio</h3><ul class="cat-list" id="lista-negocio"></ul></div>
+  </div>
+  <div class="form-section">
+    <h3>🧾 Detalle del mes</h3>
+    <div class="table-wrap"><table>
+      <thead><tr><th>Medio</th><th>Descripción</th><th>Cuota</th><th style="text-align:right">Monto</th><th>Tipo</th><th>Categoría</th><th>Estado</th></tr></thead>
+      <tbody id="mes-tbody"></tbody>
+    </table></div>
+    <div id="mes-empty" class="empty-state" style="display:none;padding:30px"><p>No hay nada cargado ni proyectado para este mes</p></div>
+  </div>
+</div>
+
 <!-- GASTOS -->
-<div id="tab-gastos" class="tab-content active">
+<div id="tab-gastos" class="tab-content">
   <div class="totals-bar" id="totals-gastos"></div>
   <div class="filter-bar">
-    <select id="f-mes"><option value="">Todos los meses</option></select>
+    <select id="f-mes"><option value="">Todos los meses de pago</option></select>
     <select id="f-tipo"><option value="">Personal + Negocio</option><option value="personal">Personal</option><option value="negocio">Negocio</option></select>
     <select id="f-cat"><option value="">Todas las categorías</option></select>
     <select id="f-medio"><option value="">Todos los medios</option></select>
@@ -158,7 +204,7 @@ textarea.json-area:focus{outline:none;border-color:var(--accent)}
     <table>
       <thead><tr>
         <th>Fecha</th><th>Descripción</th><th style="text-align:right">Monto</th>
-        <th>Tipo</th><th>Categoría</th><th>Medio</th><th>Pago</th><th>Reintegro</th><th>Notas</th><th></th>
+        <th>Tipo</th><th>Categoría</th><th>Medio</th><th>Mes de pago</th><th>Pago</th><th>Reintegro</th><th>Notas</th><th></th>
       </tr></thead>
       <tbody id="main-tbody"></tbody>
     </table>
@@ -173,13 +219,14 @@ textarea.json-area:focus{outline:none;border-color:var(--accent)}
   <div class="form-section">
     <h3>➕ Nuevo gasto manual</h3>
     <div class="form-grid">
-      <div class="fg"><label>Fecha</label><input type="date" id="in-fecha"></div>
+      <div class="fg"><label>Fecha de compra</label><input type="date" id="in-fecha" onchange="actualizarPeriodoForm()"></div>
       <div class="fg"><label>Descripción</label><input type="text" id="in-desc" placeholder="Ej: Carrefour"></div>
-      <div class="fg"><label>Monto</label><input type="number" id="in-monto" placeholder="0.00" min="0" step="0.01"></div>
+      <div class="fg"><label id="lbl-monto">Monto</label><input type="number" id="in-monto" placeholder="0.00" min="0" step="0.01"></div>
       <div class="fg"><label>Moneda</label><select id="in-moneda"><option value="ARS">ARS — Pesos</option><option value="USD">USD — Dólares</option></select></div>
       <div class="fg"><label>Tipo</label><select id="in-tipo" onchange="setCats('in-cat',this.value)"><option value="personal">Personal</option><option value="negocio">Negocio</option></select></div>
       <div class="fg"><label>Categoría</label><select id="in-cat"></select></div>
-      <div class="fg"><label>Medio de pago</label><select id="in-medio"></select></div>
+      <div class="fg"><label>Medio de pago</label><select id="in-medio" onchange="actualizarPeriodoForm()"></select></div>
+      <div class="fg"><label>Mes de pago</label><input type="month" id="in-periodo"><div class="hint" id="in-periodo-hint"></div></div>
       <div class="fg full">
         <label>Tipo de pago</label>
         <div class="tipo-pago-group">
@@ -191,7 +238,8 @@ textarea.json-area:focus{outline:none;border-color:var(--accent)}
       <div id="cuotas-fields" style="display:none;grid-column:1/-1">
         <div class="form-grid">
           <div class="fg"><label>Total de cuotas</label><input type="number" id="in-total-cuotas" placeholder="Ej: 12" min="1"></div>
-          <div class="fg"><label>Cuota N°</label><input type="number" id="in-cuota-actual" placeholder="Ej: 1" min="1"></div>
+          <div class="fg"><label>Cuota N° (si ya venías pagándola)</label><input type="number" id="in-cuota-actual" placeholder="1" min="1" onchange="actualizarPeriodoForm()"></div>
+          <div class="fg full"><div class="hint" id="in-cuota-hint">Cargá el monto total de la compra: se divide en cuotas y las que faltan se proyectan solas en los meses siguientes.</div></div>
         </div>
       </div>
       <div class="fg full"><label style="display:flex;align-items:center;gap:8px;cursor:pointer;text-transform:none;font-size:13px;color:var(--text)"><input type="checkbox" id="in-reint" style="width:auto"> A reintegrar — me lo devuelven (no suma a mis gastos)</label></div>
@@ -204,10 +252,69 @@ textarea.json-area:focus{outline:none;border-color:var(--accent)}
   </div>
 </div>
 
-<!-- IMPORTAR -->
-<div id="tab-importar" class="tab-content">
+<!-- CONFIG -->
+<div id="tab-config" class="tab-content">
+
+  <!-- Firebase -->
   <div class="form-section">
-    <h3>📥 Importar transacciones (JSON)</h3>
+    <h3>🔥 Configuración Firebase</h3>
+    <p style="color:var(--text2);font-size:13px;margin-bottom:14px">Pegá tu configuración de Firebase para guardar los datos en la nube. Si no tenés, los datos se guardan en localStorage del browser.</p>
+    <div class="fb-section">
+      <h4>Firebase Config (JSON)</h4>
+      <textarea id="fb-config-input" class="json-area" style="min-height:100px;font-size:11px" placeholder='{"apiKey":"...","authDomain":"...","projectId":"...","storageBucket":"...","messagingSenderId":"...","appId":"..."}'></textarea>
+      <div class="form-actions" style="margin-top:10px">
+        <button class="btn btn-primary" onclick="guardarFbConfig()">💾 Guardar y conectar</button>
+        <button class="btn btn-danger" onclick="borrarFbConfig()">✕ Desconectar</button>
+      </div>
+      <div id="fb-status" class="fb-status info">Sin configurar — usando localStorage</div>
+    </div>
+    <p style="color:var(--text3);font-size:12px">Para obtener tu config: <strong style="color:var(--text2)">console.firebase.google.com</strong> → tu proyecto → ⚙️ Configuración → Tus apps → SDK</p>
+  </div>
+
+  <!-- Tarjetas -->
+  <div class="form-section">
+    <h3>💳 Tarjetas</h3>
+    <p class="hint" style="margin-bottom:12px">El día de cierre define en qué mes se paga cada compra: si comprás hasta el día de cierre, se paga el mes siguiente; si comprás después, el otro.</p>
+    <div id="list-tarjetas"></div>
+    <div class="config-add-row" style="margin-top:10px">
+      <input type="text" id="new-tarjeta" placeholder="Nueva tarjeta (ej: VISA GALICIA)…">
+      <button class="btn btn-primary" onclick="agregarTarjeta()">+ Agregar</button>
+    </div>
+  </div>
+
+  <!-- Categorías personales -->
+  <div class="form-section">
+    <h3>🏷 Categorías — Personal</h3>
+    <ul class="config-list" id="list-cats-personal"></ul>
+    <div class="config-add-row">
+      <input type="text" id="new-cat-personal" placeholder="Nueva categoría personal…">
+      <button class="btn btn-primary" onclick="agregarCat('personal')">+ Agregar</button>
+    </div>
+  </div>
+
+  <!-- Categorías negocio -->
+  <div class="form-section">
+    <h3>🏷 Categorías — Negocio</h3>
+    <ul class="config-list" id="list-cats-negocio"></ul>
+    <div class="config-add-row">
+      <input type="text" id="new-cat-negocio" placeholder="Nueva categoría negocio…">
+      <button class="btn btn-primary" onclick="agregarCat('negocio')">+ Agregar</button>
+    </div>
+  </div>
+
+  <!-- Medios de pago -->
+  <div class="form-section">
+    <h3>💳 Medios de pago</h3>
+    <ul class="config-list" id="list-medios"></ul>
+    <div class="config-add-row">
+      <input type="text" id="new-medio" placeholder="Nuevo medio de pago…">
+      <button class="btn btn-primary" onclick="agregarMedio()">+ Agregar</button>
+    </div>
+  </div>
+
+  <!-- Importar / backup -->
+  <div class="form-section">
+    <h3>📥 Importar gastos de un resumen (JSON)</h3>
     <p style="color:var(--text2);font-size:13px;margin-bottom:14px">Pegá el JSON que te dio Claude al analizar el resumen de tarjeta.</p>
     <textarea id="json-import-area" class="json-area" placeholder='[{"fecha":"2026-07-01","descripcion":"Carrefour","monto":15000,"moneda":"ARS","tipo":"personal","categoria":"Supermercado"},...]'></textarea>
     <div class="form-actions">
@@ -251,70 +358,6 @@ textarea.json-area:focus{outline:none;border-color:var(--accent)}
       <strong>⚠️ Error</strong><pre id="error-backup-msg"></pre>
     </div>
   </div>
-</div>
-
-<!-- RESUMEN -->
-<div id="tab-resumen" class="tab-content">
-  <div class="filter-bar">
-    <select id="r-mes"><option value="">Todos los meses</option></select>
-    <select id="r-tipo"><option value="">Todo</option><option value="personal">Personal</option><option value="negocio">Negocio</option></select>
-  </div>
-  <div class="totals-bar" id="totals-resumen"></div>
-  <div class="resumen-grid">
-    <div class="chart-card"><h3>Por categoría — Personal</h3><ul class="cat-list" id="lista-personal"></ul></div>
-    <div class="chart-card"><h3>Por categoría — Negocio</h3><ul class="cat-list" id="lista-negocio"></ul></div>
-    <div class="chart-card" style="grid-column:1/-1"><h3>Evolución mensual</h3><div class="chart-container"><canvas id="chart-mensual"></canvas></div></div>
-  </div>
-</div>
-
-<!-- CONFIG -->
-<div id="tab-config" class="tab-content">
-
-  <!-- Firebase -->
-  <div class="form-section">
-    <h3>🔥 Configuración Firebase</h3>
-    <p style="color:var(--text2);font-size:13px;margin-bottom:14px">Pegá tu configuración de Firebase para guardar los datos en la nube. Si no tenés, los datos se guardan en localStorage del browser.</p>
-    <div class="fb-section">
-      <h4>Firebase Config (JSON)</h4>
-      <textarea id="fb-config-input" class="json-area" style="min-height:100px;font-size:11px" placeholder='{"apiKey":"...","authDomain":"...","projectId":"...","storageBucket":"...","messagingSenderId":"...","appId":"..."}'></textarea>
-      <div class="form-actions" style="margin-top:10px">
-        <button class="btn btn-primary" onclick="guardarFbConfig()">💾 Guardar y conectar</button>
-        <button class="btn btn-danger" onclick="borrarFbConfig()">✕ Desconectar</button>
-      </div>
-      <div id="fb-status" class="fb-status info">Sin configurar — usando localStorage</div>
-    </div>
-    <p style="color:var(--text3);font-size:12px">Para obtener tu config: <strong style="color:var(--text2)">console.firebase.google.com</strong> → tu proyecto → ⚙️ Configuración → Tus apps → SDK</p>
-  </div>
-
-  <!-- Categorías personales -->
-  <div class="form-section">
-    <h3>🏷 Categorías — Personal</h3>
-    <ul class="config-list" id="list-cats-personal"></ul>
-    <div class="config-add-row">
-      <input type="text" id="new-cat-personal" placeholder="Nueva categoría personal…">
-      <button class="btn btn-primary" onclick="agregarCat('personal')">+ Agregar</button>
-    </div>
-  </div>
-
-  <!-- Categorías negocio -->
-  <div class="form-section">
-    <h3>🏷 Categorías — Negocio</h3>
-    <ul class="config-list" id="list-cats-negocio"></ul>
-    <div class="config-add-row">
-      <input type="text" id="new-cat-negocio" placeholder="Nueva categoría negocio…">
-      <button class="btn btn-primary" onclick="agregarCat('negocio')">+ Agregar</button>
-    </div>
-  </div>
-
-  <!-- Medios de pago -->
-  <div class="form-section">
-    <h3>💳 Medios de pago</h3>
-    <ul class="config-list" id="list-medios"></ul>
-    <div class="config-add-row">
-      <input type="text" id="new-medio" placeholder="Nuevo medio de pago…">
-      <button class="btn btn-primary" onclick="agregarMedio()">+ Agregar</button>
-    </div>
-  </div>
 
 </div>
 
@@ -325,17 +368,20 @@ textarea.json-area:focus{outline:none;border-color:var(--accent)}
 var DEFAULT_CATS_P=['Alquiler','Servicios','Supermercado','Salud','Indumentaria personal','Transporte','Entretenimiento','Educación','Restaurantes','Otro'];
 var DEFAULT_CATS_N=['Negocio-NERON','Negocio-Obras Sanitarias','Otro negocio'];
 var DEFAULT_MEDIOS=['Tarjeta de crédito','Efectivo','Débito','Transferencia','Mercado Pago','Otro'];
+var DEFAULT_TARJETAS=[{nombre:'VISA HIPOTECARIO',cierre:29,vto:5},{nombre:'VISA BBVA',cierre:19,vto:3},{nombre:'VISA PATAGONIA',cierre:29,vto:11}];
 
 // ── CARGA INICIAL (resúmenes Patagonia oct-26, Hipotecario oct-26, BBVA nov-26) ──
-var SEED_VERSION='2026-11-28b', STORE_SEED='gastos_seed_v1', STORE_FBRESET='gastos_fb_reset_v1';
-var SEED=[{"fecha":"2026-10-29","descripcion":"Aerolíneas Argentinas","monto":75146.3,"moneda":"ARS","tipo":"personal","categoria":"Transporte","medio":"Tarjeta de crédito","tipoPago":"cuotas","cuotaActual":5,"totalCuotas":6,"notas":"VISA PATAGONIA — compra del 25/06/26","id":"seed-2611-00","fuente":"resumen"},{"fecha":"2026-10-01","descripcion":"Mercado Pago","monto":13256.44,"moneda":"ARS","tipo":"personal","categoria":"Otro","medio":"Tarjeta de crédito","tipoPago":"unico","notas":"VISA PATAGONIA","id":"seed-2611-01","fuente":"resumen"},{"fecha":"2026-10-02","descripcion":"Somos River","monto":11570.0,"moneda":"ARS","tipo":"personal","categoria":"Entretenimiento","medio":"Tarjeta de crédito","tipoPago":"recurrente","notas":"VISA PATAGONIA — cuota socio","id":"seed-2611-02","fuente":"resumen"},{"fecha":"2026-10-07","descripcion":"Mercado Pago","monto":80957.66,"moneda":"ARS","tipo":"personal","categoria":"Otro","medio":"Tarjeta de crédito","tipoPago":"unico","notas":"VISA PATAGONIA","id":"seed-2611-03","fuente":"resumen"},{"fecha":"2026-10-08","descripcion":"Merpago*Hidrolit","monto":28160.0,"moneda":"ARS","tipo":"personal","categoria":"Otro","medio":"Tarjeta de crédito","tipoPago":"cuotas","cuotaActual":1,"totalCuotas":9,"notas":"VISA PATAGONIA — Purificador de agua","id":"seed-2611-04","fuente":"resumen"},{"fecha":"2026-10-16","descripcion":"Claro (débito automático)","monto":78127.78,"moneda":"ARS","tipo":"personal","categoria":"Servicios","medio":"Tarjeta de crédito","tipoPago":"recurrente","notas":"VISA PATAGONIA","id":"seed-2611-05","fuente":"resumen"},{"fecha":"2026-10-27","descripcion":"Cable Express (cta 136341)","monto":36963.5,"moneda":"ARS","tipo":"negocio","categoria":"Negocio-NERON","medio":"Tarjeta de crédito","tipoPago":"recurrente","notas":"VISA PATAGONIA — internet NERON","id":"seed-2611-06","fuente":"resumen"},{"fecha":"2026-10-27","descripcion":"Cable Express (cta 91750)","monto":76104.04,"moneda":"ARS","tipo":"personal","categoria":"Servicios","medio":"Tarjeta de crédito","tipoPago":"recurrente","reintegro":"pendiente","notas":"VISA PATAGONIA — de mis viejos","id":"seed-2611-07","fuente":"resumen"},{"fecha":"2026-10-29","descripcion":"Intereses financiación","monto":1027.39,"moneda":"ARS","tipo":"personal","categoria":"Otro","medio":"Tarjeta de crédito","tipoPago":"unico","notas":"VISA PATAGONIA — cargo financiero","id":"seed-2611-08","fuente":"resumen"},{"fecha":"2026-10-29","descripcion":"IVA 21% s/intereses","monto":215.75,"moneda":"ARS","tipo":"personal","categoria":"Otro","medio":"Tarjeta de crédito","tipoPago":"unico","notas":"VISA PATAGONIA — cargo financiero","id":"seed-2611-09","fuente":"resumen"},{"fecha":"2026-10-29","descripcion":"Impuesto de sellos s/intereses","monto":13.85,"moneda":"ARS","tipo":"personal","categoria":"Otro","medio":"Tarjeta de crédito","tipoPago":"unico","notas":"VISA PATAGONIA — cargo financiero","id":"seed-2611-10","fuente":"resumen"},{"fecha":"2026-11-19","descripcion":"Ganga Home","monto":75891.15,"moneda":"ARS","tipo":"personal","categoria":"Otro","medio":"Tarjeta de crédito","tipoPago":"cuotas","cuotaActual":11,"totalCuotas":12,"notas":"VISA BBVA — compra del 27/12/25","id":"seed-2611-11","fuente":"resumen"},{"fecha":"2026-11-19","descripcion":"Ganga Home","monto":21148.63,"moneda":"ARS","tipo":"personal","categoria":"Otro","medio":"Tarjeta de crédito","tipoPago":"cuotas","cuotaActual":8,"totalCuotas":12,"notas":"VISA BBVA — compra del 06/04/26","id":"seed-2611-12","fuente":"resumen"},{"fecha":"2026-11-19","descripcion":"Merpago*Luxomust","monto":57585.55,"moneda":"ARS","tipo":"personal","categoria":"Otro","medio":"Tarjeta de crédito","tipoPago":"cuotas","cuotaActual":7,"totalCuotas":9,"notas":"VISA BBVA — compra del 11/05/26","id":"seed-2611-13","fuente":"resumen"},{"fecha":"2026-11-19","descripcion":"Aerolíneas Argentinas","monto":14116.66,"moneda":"ARS","tipo":"personal","categoria":"Transporte","medio":"Tarjeta de crédito","tipoPago":"cuotas","cuotaActual":5,"totalCuotas":6,"notas":"VISA BBVA — compra del 22/07/26","id":"seed-2611-14","fuente":"resumen"},{"fecha":"2026-11-19","descripcion":"Montagne","monto":28588.16,"moneda":"ARS","tipo":"personal","categoria":"Indumentaria personal","medio":"Tarjeta de crédito","tipoPago":"cuotas","cuotaActual":4,"totalCuotas":6,"notas":"VISA BBVA — compra del 31/07/26","id":"seed-2611-15","fuente":"resumen"},{"fecha":"2026-11-19","descripcion":"Merpago*Numaskin","monto":18945.0,"moneda":"ARS","tipo":"personal","categoria":"Otro","medio":"Tarjeta de crédito","tipoPago":"cuotas","cuotaActual":4,"totalCuotas":6,"notas":"VISA BBVA — compra del 10/08/26","id":"seed-2611-16","fuente":"resumen"},{"fecha":"2026-11-19","descripcion":"Merpago*Bidcom","monto":63189.55,"moneda":"ARS","tipo":"personal","categoria":"Otro","medio":"Tarjeta de crédito","tipoPago":"cuotas","cuotaActual":4,"totalCuotas":9,"notas":"VISA BBVA — compra del 18/08/26","id":"seed-2611-17","fuente":"resumen"},{"fecha":"2026-11-19","descripcion":"Merpago*Walden Cases","monto":16720.97,"moneda":"ARS","tipo":"personal","categoria":"Otro","medio":"Tarjeta de crédito","tipoPago":"cuotas","cuotaActual":4,"totalCuotas":6,"notas":"VISA BBVA — compra del 19/08/26","id":"seed-2611-18","fuente":"resumen"},{"fecha":"2026-11-19","descripcion":"Mercado Libre","monto":25747.66,"moneda":"ARS","tipo":"personal","categoria":"Otro","medio":"Tarjeta de crédito","tipoPago":"cuotas","cuotaActual":4,"totalCuotas":6,"notas":"VISA BBVA — compra del 19/08/26","id":"seed-2611-19","fuente":"resumen"},{"fecha":"2026-11-19","descripcion":"Rio Shop Deco","monto":32499.98,"moneda":"ARS","tipo":"personal","categoria":"Otro","medio":"Tarjeta de crédito","tipoPago":"cuotas","cuotaActual":3,"totalCuotas":12,"notas":"VISA BBVA — compra del 19/08/26","id":"seed-2611-20","fuente":"resumen"},{"fecha":"2026-11-19","descripcion":"Mercado Libre","monto":54999.9,"moneda":"ARS","tipo":"personal","categoria":"Otro","medio":"Tarjeta de crédito","tipoPago":"cuotas","cuotaActual":3,"totalCuotas":9,"notas":"VISA BBVA — compra del 21/08/26","id":"seed-2611-21","fuente":"resumen"},{"fecha":"2026-11-19","descripcion":"Mercado Libre","monto":33011.93,"moneda":"ARS","tipo":"personal","categoria":"Otro","medio":"Tarjeta de crédito","tipoPago":"cuotas","cuotaActual":3,"totalCuotas":12,"notas":"VISA BBVA — compra del 23/08/26","id":"seed-2611-22","fuente":"resumen"},{"fecha":"2026-11-19","descripcion":"Senna Automotores","monto":84950.0,"moneda":"ARS","tipo":"personal","categoria":"Transporte","medio":"Tarjeta de crédito","tipoPago":"cuotas","cuotaActual":3,"totalCuotas":6,"notas":"VISA BBVA — compra del 26/08/26","id":"seed-2611-23","fuente":"resumen"},{"fecha":"2026-11-19","descripcion":"Rio Shop Deco","monto":23531.33,"moneda":"ARS","tipo":"personal","categoria":"Otro","medio":"Tarjeta de crédito","tipoPago":"cuotas","cuotaActual":3,"totalCuotas":6,"notas":"VISA BBVA — compra del 04/09/26","id":"seed-2611-24","fuente":"resumen"},{"fecha":"2026-11-19","descripcion":"Mercado Libre","monto":175328.03,"moneda":"ARS","tipo":"personal","categoria":"Otro","medio":"Tarjeta de crédito","tipoPago":"cuotas","cuotaActual":2,"totalCuotas":6,"notas":"VISA BBVA — compra del 29/09/26","id":"seed-2611-25","fuente":"resumen"},{"fecha":"2026-11-19","descripcion":"Merpago*Luxomust","monto":36550.0,"moneda":"ARS","tipo":"personal","categoria":"Otro","medio":"Tarjeta de crédito","tipoPago":"cuotas","cuotaActual":2,"totalCuotas":6,"notas":"VISA BBVA — compra del 07/10/26","id":"seed-2611-26","fuente":"resumen"},{"fecha":"2026-11-19","descripcion":"PayU*Adidas","monto":87332.53,"moneda":"ARS","tipo":"personal","categoria":"Indumentaria personal","medio":"Tarjeta de crédito","tipoPago":"cuotas","cuotaActual":2,"totalCuotas":6,"notas":"VISA BBVA — compra del 07/10/26","id":"seed-2611-27","fuente":"resumen"},{"fecha":"2026-11-02","descripcion":"Merpago*Lacoste","monto":36833.34,"moneda":"ARS","tipo":"personal","categoria":"Indumentaria personal","medio":"Tarjeta de crédito","tipoPago":"cuotas","cuotaActual":1,"totalCuotas":3,"notas":"VISA BBVA — cuota 1/3 $93.833,34 menos devolución de $57.000 (04/11)","id":"seed-2611-28","fuente":"resumen"},{"fecha":"2026-11-04","descripcion":"OnCity.com","monto":133332.24,"moneda":"ARS","tipo":"negocio","categoria":"Negocio-Obras Sanitarias","medio":"Tarjeta de crédito","tipoPago":"cuotas","cuotaActual":1,"totalCuotas":9,"notas":"VISA BBVA — compra para Obras Sanitarias","id":"seed-2611-29","fuente":"resumen"},{"fecha":"2026-11-04","descripcion":"OnCity.com","monto":93333.0,"moneda":"ARS","tipo":"negocio","categoria":"Negocio-Obras Sanitarias","medio":"Tarjeta de crédito","tipoPago":"cuotas","cuotaActual":1,"totalCuotas":12,"notas":"VISA BBVA — compra para Obras Sanitarias","id":"seed-2611-30","fuente":"resumen"},{"fecha":"2026-11-04","descripcion":"OnCity.com","monto":54333.0,"moneda":"ARS","tipo":"negocio","categoria":"Negocio-Obras Sanitarias","medio":"Tarjeta de crédito","tipoPago":"cuotas","cuotaActual":1,"totalCuotas":3,"notas":"VISA BBVA — compra para Obras Sanitarias","id":"seed-2611-31","fuente":"resumen"},{"fecha":"2026-11-04","descripcion":"OnCity.com","monto":32999.0,"moneda":"ARS","tipo":"negocio","categoria":"Negocio-Obras Sanitarias","medio":"Tarjeta de crédito","tipoPago":"unico","notas":"VISA BBVA — compra para Obras Sanitarias","id":"seed-2611-32","fuente":"resumen"},{"fecha":"2026-11-05","descripcion":"PayU*Adidas","monto":189999.0,"moneda":"ARS","tipo":"personal","categoria":"Indumentaria personal","medio":"Tarjeta de crédito","tipoPago":"cuotas","cuotaActual":1,"totalCuotas":3,"notas":"VISA BBVA","id":"seed-2611-33","fuente":"resumen"},{"fecha":"2026-10-22","descripcion":"Comisión Visa Black (mantenimiento)","monto":75206.61,"moneda":"ARS","tipo":"personal","categoria":"Otro","medio":"Tarjeta de crédito","tipoPago":"unico","notas":"VISA BBVA — cargo bancario","id":"seed-2611-34","fuente":"resumen"},{"fecha":"2026-11-19","descripcion":"IVA 21% s/comisión","monto":15793.39,"moneda":"ARS","tipo":"personal","categoria":"Otro","medio":"Tarjeta de crédito","tipoPago":"unico","notas":"VISA BBVA — cargo bancario","id":"seed-2611-35","fuente":"resumen"},{"fecha":"2026-10-29","descripcion":"Hipermercado Libertad","monto":34766.87,"moneda":"ARS","tipo":"personal","categoria":"Supermercado","medio":"Tarjeta de crédito","tipoPago":"cuotas","cuotaActual":11,"totalCuotas":11,"notas":"VISA HIPOTECARIO — compra del 26/12/25","id":"seed-hip-00","fuente":"resumen"},{"fecha":"2026-10-29","descripcion":"Merpago*Rollermarket","monto":31183.66,"moneda":"ARS","tipo":"personal","categoria":"Otro","medio":"Tarjeta de crédito","tipoPago":"cuotas","cuotaActual":10,"totalCuotas":12,"notas":"VISA HIPOTECARIO — compra del 27/12/25","id":"seed-hip-01","fuente":"resumen"},{"fecha":"2026-10-29","descripcion":"Merpago*Amazfit","monto":96985.5,"moneda":"ARS","tipo":"personal","categoria":"Otro","medio":"Tarjeta de crédito","tipoPago":"cuotas","cuotaActual":7,"totalCuotas":12,"notas":"VISA HIPOTECARIO — compra del 01/04/26","id":"seed-hip-02","fuente":"resumen"},{"fecha":"2026-10-29","descripcion":"Merpago*Lacoste","monto":74000.0,"moneda":"ARS","tipo":"personal","categoria":"Indumentaria personal","medio":"Tarjeta de crédito","tipoPago":"cuotas","cuotaActual":6,"totalCuotas":6,"notas":"VISA HIPOTECARIO — compra del 11/05/26","id":"seed-hip-03","fuente":"resumen"},{"fecha":"2026-10-29","descripcion":"PayU*Adidas","monto":34533.2,"moneda":"ARS","tipo":"personal","categoria":"Indumentaria personal","medio":"Tarjeta de crédito","tipoPago":"cuotas","cuotaActual":6,"totalCuotas":6,"notas":"VISA HIPOTECARIO — compra del 12/05/26","id":"seed-hip-04","fuente":"resumen"},{"fecha":"2026-10-29","descripcion":"Merpago*Wayfarer","monto":26794.55,"moneda":"ARS","tipo":"personal","categoria":"Otro","medio":"Tarjeta de crédito","tipoPago":"cuotas","cuotaActual":6,"totalCuotas":9,"notas":"VISA HIPOTECARIO — compra del 26/05/26","id":"seed-hip-05","fuente":"resumen"},{"fecha":"2026-10-29","descripcion":"PayU*Adidas","monto":165665.7,"moneda":"ARS","tipo":"personal","categoria":"Indumentaria personal","medio":"Tarjeta de crédito","tipoPago":"cuotas","cuotaActual":5,"totalCuotas":6,"notas":"VISA HIPOTECARIO — compra del 26/05/26","id":"seed-hip-06","fuente":"resumen"},{"fecha":"2026-10-29","descripcion":"Sidermaq","monto":186362.03,"moneda":"ARS","tipo":"negocio","categoria":"Negocio-Obras Sanitarias","medio":"Tarjeta de crédito","tipoPago":"cuotas","cuotaActual":5,"totalCuotas":6,"notas":"VISA HIPOTECARIO — compra del 29/05/26 — revisar: ¿es del Complejo?","id":"seed-hip-07","fuente":"resumen"},{"fecha":"2026-10-29","descripcion":"Ganga Home","monto":31265.41,"moneda":"ARS","tipo":"personal","categoria":"Otro","medio":"Tarjeta de crédito","tipoPago":"cuotas","cuotaActual":5,"totalCuotas":12,"notas":"VISA HIPOTECARIO — compra del 01/06/26","id":"seed-hip-08","fuente":"resumen"},{"fecha":"2026-10-29","descripcion":"Loja","monto":28000.0,"moneda":"ARS","tipo":"personal","categoria":"Otro","medio":"Tarjeta de crédito","tipoPago":"cuotas","cuotaActual":5,"totalCuotas":6,"notas":"VISA HIPOTECARIO — compra del 19/06/26 — revisar qué fue","id":"seed-hip-09","fuente":"resumen"},{"fecha":"2026-10-29","descripcion":"Merpago*Soxpiguesa","monto":159163.4,"moneda":"ARS","tipo":"negocio","categoria":"Negocio-NERON","medio":"Tarjeta de crédito","tipoPago":"cuotas","cuotaActual":5,"totalCuotas":6,"notas":"VISA HIPOTECARIO — compra del 26/06/26 — revisar: ¿medias para NERON?","id":"seed-hip-10","fuente":"resumen"},{"fecha":"2026-10-29","descripcion":"Merpago*World Sport SRL","monto":35749.58,"moneda":"ARS","tipo":"personal","categoria":"Otro","medio":"Tarjeta de crédito","tipoPago":"cuotas","cuotaActual":5,"totalCuotas":12,"notas":"VISA HIPOTECARIO — compra del 26/06/26 — revisar: ¿personal, NERON o Complejo?","id":"seed-hip-11","fuente":"resumen"},{"fecha":"2026-10-29","descripcion":"Hiperplaca","monto":103253.66,"moneda":"ARS","tipo":"negocio","categoria":"Negocio-Obras Sanitarias","medio":"Tarjeta de crédito","tipoPago":"cuotas","cuotaActual":4,"totalCuotas":6,"notas":"VISA HIPOTECARIO — compra del 01/07/26 — revisar: ¿es del Complejo?","id":"seed-hip-12","fuente":"resumen"},{"fecha":"2026-10-29","descripcion":"Merpago*Zensleep","monto":19998.33,"moneda":"ARS","tipo":"personal","categoria":"Otro","medio":"Tarjeta de crédito","tipoPago":"cuotas","cuotaActual":2,"totalCuotas":6,"notas":"VISA HIPOTECARIO — compra del 14/09/26","id":"seed-hip-13","fuente":"resumen"},{"fecha":"2026-10-02","descripcion":"Hudson Cocina","monto":25140.75,"moneda":"ARS","tipo":"personal","categoria":"Otro","medio":"Tarjeta de crédito","tipoPago":"cuotas","cuotaActual":1,"totalCuotas":6,"notas":"VISA HIPOTECARIO","id":"seed-hip-14","fuente":"resumen"},{"fecha":"2026-10-08","descripcion":"Sommer Collection","monto":42168.35,"moneda":"ARS","tipo":"personal","categoria":"Otro","medio":"Tarjeta de crédito","tipoPago":"cuotas","cuotaActual":1,"totalCuotas":6,"notas":"VISA HIPOTECARIO","id":"seed-hip-15","fuente":"resumen"},{"fecha":"2026-10-08","descripcion":"DirecTV e-commerce","monto":29000.0,"moneda":"ARS","tipo":"personal","categoria":"Servicios","medio":"Tarjeta de crédito","tipoPago":"recurrente","notas":"VISA HIPOTECARIO","id":"seed-hip-16","fuente":"resumen"},{"fecha":"2026-10-14","descripcion":"Pago TIC Qivoxchimba","monto":42500.0,"moneda":"ARS","tipo":"personal","categoria":"Otro","medio":"Tarjeta de crédito","tipoPago":"unico","notas":"VISA HIPOTECARIO — revisar qué fue","id":"seed-hip-17","fuente":"resumen"},{"fecha":"2026-10-20","descripcion":"Starlink Argentina","monto":65000.0,"moneda":"ARS","tipo":"personal","categoria":"Servicios","medio":"Tarjeta de crédito","tipoPago":"recurrente","notas":"VISA HIPOTECARIO — revisar: ¿casa o negocio?","id":"seed-hip-18","fuente":"resumen"},{"fecha":"2026-10-27","descripcion":"Cable Express (cta 127561)","monto":44242.0,"moneda":"ARS","tipo":"personal","categoria":"Servicios","medio":"Tarjeta de crédito","tipoPago":"recurrente","notas":"VISA HIPOTECARIO — revisar: ¿de quién es esta cuenta?","id":"seed-hip-19","fuente":"resumen"},{"fecha":"2026-10-08","descripcion":"Apple.com/bill","monto":12.99,"moneda":"USD","tipo":"personal","categoria":"Entretenimiento","medio":"Tarjeta de crédito","tipoPago":"recurrente","notas":"VISA HIPOTECARIO","id":"seed-hip-20","fuente":"resumen"},{"fecha":"2026-10-19","descripcion":"Apple.com/bill","monto":20.0,"moneda":"USD","tipo":"personal","categoria":"Entretenimiento","medio":"Tarjeta de crédito","tipoPago":"recurrente","notas":"VISA HIPOTECARIO","id":"seed-hip-21","fuente":"resumen"},{"fecha":"2026-10-20","descripcion":"Apple.com/bill","monto":9.49,"moneda":"USD","tipo":"personal","categoria":"Entretenimiento","medio":"Tarjeta de crédito","tipoPago":"recurrente","notas":"VISA HIPOTECARIO","id":"seed-hip-22","fuente":"resumen"},{"fecha":"2026-10-23","descripcion":"Apple.com/bill","monto":12.49,"moneda":"USD","tipo":"personal","categoria":"Entretenimiento","medio":"Tarjeta de crédito","tipoPago":"recurrente","notas":"VISA HIPOTECARIO","id":"seed-hip-23","fuente":"resumen"},{"fecha":"2026-10-24","descripcion":"OpenAI ChatGPT","monto":20.0,"moneda":"USD","tipo":"personal","categoria":"Servicios","medio":"Tarjeta de crédito","tipoPago":"recurrente","notas":"VISA HIPOTECARIO","id":"seed-hip-24","fuente":"resumen"},{"fecha":"2026-10-25","descripcion":"Google WhatsApp","monto":7.29,"moneda":"USD","tipo":"personal","categoria":"Servicios","medio":"Tarjeta de crédito","tipoPago":"recurrente","notas":"VISA HIPOTECARIO","id":"seed-hip-25","fuente":"resumen"},{"fecha":"2026-10-27","descripcion":"Apple.com/bill","monto":2.99,"moneda":"USD","tipo":"personal","categoria":"Entretenimiento","medio":"Tarjeta de crédito","tipoPago":"recurrente","notas":"VISA HIPOTECARIO","id":"seed-hip-26","fuente":"resumen"},{"fecha":"2026-10-29","descripcion":"IVA RG 4240 21%","monto":3073.05,"moneda":"ARS","tipo":"personal","categoria":"Otro","medio":"Tarjeta de crédito","tipoPago":"unico","notas":"VISA HIPOTECARIO — impuesto s/servicios digitales en USD","id":"seed-hip-27","fuente":"resumen"},{"fecha":"2026-10-29","descripcion":"IVA RG 4240 21%","monto":3328.86,"moneda":"ARS","tipo":"personal","categoria":"Otro","medio":"Tarjeta de crédito","tipoPago":"unico","notas":"VISA HIPOTECARIO — impuesto s/servicios digitales en USD","id":"seed-hip-28","fuente":"resumen"},{"fecha":"2026-10-29","descripcion":"Percepción RG 5617 30%","monto":39436.65,"moneda":"ARS","tipo":"personal","categoria":"Otro","medio":"Tarjeta de crédito","tipoPago":"unico","notas":"VISA HIPOTECARIO — percepción s/consumos en USD (recuperable en Ganancias/Bienes Personales)","id":"seed-hip-29","fuente":"resumen"}];
+var SEED_VERSION='2026-11-28c', STORE_SEED='gastos_seed_v1', STORE_FBRESET='gastos_fb_reset_v1';
+var SEED=[{"fecha":"2026-10-29","descripcion":"Aerolíneas Argentinas","monto":75146.3,"moneda":"ARS","tipo":"personal","categoria":"Transporte","medio":"Tarjeta de crédito","tipoPago":"cuotas","cuotaActual":5,"totalCuotas":6,"notas":"VISA PATAGONIA — compra del 25/06/26","id":"seed-2611-00","fuente":"resumen","tarjeta":"VISA PATAGONIA","periodo":"2026-11"},{"fecha":"2026-10-01","descripcion":"Mercado Pago","monto":13256.44,"moneda":"ARS","tipo":"personal","categoria":"Otro","medio":"Tarjeta de crédito","tipoPago":"unico","notas":"VISA PATAGONIA","id":"seed-2611-01","fuente":"resumen","tarjeta":"VISA PATAGONIA","periodo":"2026-11"},{"fecha":"2026-10-02","descripcion":"Somos River","monto":11570.0,"moneda":"ARS","tipo":"personal","categoria":"Entretenimiento","medio":"Tarjeta de crédito","tipoPago":"recurrente","notas":"VISA PATAGONIA — cuota socio","id":"seed-2611-02","fuente":"resumen","tarjeta":"VISA PATAGONIA","periodo":"2026-11"},{"fecha":"2026-10-07","descripcion":"Mercado Pago","monto":80957.66,"moneda":"ARS","tipo":"personal","categoria":"Otro","medio":"Tarjeta de crédito","tipoPago":"unico","notas":"VISA PATAGONIA","id":"seed-2611-03","fuente":"resumen","tarjeta":"VISA PATAGONIA","periodo":"2026-11"},{"fecha":"2026-10-08","descripcion":"Merpago*Hidrolit","monto":28160.0,"moneda":"ARS","tipo":"personal","categoria":"Otro","medio":"Tarjeta de crédito","tipoPago":"cuotas","cuotaActual":1,"totalCuotas":9,"notas":"VISA PATAGONIA — Purificador de agua","id":"seed-2611-04","fuente":"resumen","tarjeta":"VISA PATAGONIA","periodo":"2026-11"},{"fecha":"2026-10-16","descripcion":"Claro (débito automático)","monto":78127.78,"moneda":"ARS","tipo":"personal","categoria":"Servicios","medio":"Tarjeta de crédito","tipoPago":"recurrente","notas":"VISA PATAGONIA","id":"seed-2611-05","fuente":"resumen","tarjeta":"VISA PATAGONIA","periodo":"2026-11"},{"fecha":"2026-10-27","descripcion":"Cable Express (cta 136341)","monto":36963.5,"moneda":"ARS","tipo":"negocio","categoria":"Negocio-NERON","medio":"Tarjeta de crédito","tipoPago":"recurrente","notas":"VISA PATAGONIA — internet NERON","id":"seed-2611-06","fuente":"resumen","tarjeta":"VISA PATAGONIA","periodo":"2026-11"},{"fecha":"2026-10-27","descripcion":"Cable Express (cta 91750)","monto":76104.04,"moneda":"ARS","tipo":"personal","categoria":"Servicios","medio":"Tarjeta de crédito","tipoPago":"recurrente","reintegro":"pendiente","notas":"VISA PATAGONIA — de mis viejos","id":"seed-2611-07","fuente":"resumen","tarjeta":"VISA PATAGONIA","periodo":"2026-11"},{"fecha":"2026-10-29","descripcion":"Intereses financiación","monto":1027.39,"moneda":"ARS","tipo":"personal","categoria":"Otro","medio":"Tarjeta de crédito","tipoPago":"unico","notas":"VISA PATAGONIA — cargo financiero","id":"seed-2611-08","fuente":"resumen","tarjeta":"VISA PATAGONIA","periodo":"2026-11"},{"fecha":"2026-10-29","descripcion":"IVA 21% s/intereses","monto":215.75,"moneda":"ARS","tipo":"personal","categoria":"Otro","medio":"Tarjeta de crédito","tipoPago":"unico","notas":"VISA PATAGONIA — cargo financiero","id":"seed-2611-09","fuente":"resumen","tarjeta":"VISA PATAGONIA","periodo":"2026-11"},{"fecha":"2026-10-29","descripcion":"Impuesto de sellos s/intereses","monto":13.85,"moneda":"ARS","tipo":"personal","categoria":"Otro","medio":"Tarjeta de crédito","tipoPago":"unico","notas":"VISA PATAGONIA — cargo financiero","id":"seed-2611-10","fuente":"resumen","tarjeta":"VISA PATAGONIA","periodo":"2026-11"},{"fecha":"2026-11-19","descripcion":"Ganga Home","monto":75891.15,"moneda":"ARS","tipo":"personal","categoria":"Otro","medio":"Tarjeta de crédito","tipoPago":"cuotas","cuotaActual":11,"totalCuotas":12,"notas":"VISA BBVA — compra del 27/12/25","id":"seed-2611-11","fuente":"resumen","tarjeta":"VISA BBVA","periodo":"2026-12"},{"fecha":"2026-11-19","descripcion":"Ganga Home","monto":21148.63,"moneda":"ARS","tipo":"personal","categoria":"Otro","medio":"Tarjeta de crédito","tipoPago":"cuotas","cuotaActual":8,"totalCuotas":12,"notas":"VISA BBVA — compra del 06/04/26","id":"seed-2611-12","fuente":"resumen","tarjeta":"VISA BBVA","periodo":"2026-12"},{"fecha":"2026-11-19","descripcion":"Merpago*Luxomust","monto":57585.55,"moneda":"ARS","tipo":"personal","categoria":"Otro","medio":"Tarjeta de crédito","tipoPago":"cuotas","cuotaActual":7,"totalCuotas":9,"notas":"VISA BBVA — compra del 11/05/26","id":"seed-2611-13","fuente":"resumen","tarjeta":"VISA BBVA","periodo":"2026-12"},{"fecha":"2026-11-19","descripcion":"Aerolíneas Argentinas","monto":14116.66,"moneda":"ARS","tipo":"personal","categoria":"Transporte","medio":"Tarjeta de crédito","tipoPago":"cuotas","cuotaActual":5,"totalCuotas":6,"notas":"VISA BBVA — compra del 22/07/26","id":"seed-2611-14","fuente":"resumen","tarjeta":"VISA BBVA","periodo":"2026-12"},{"fecha":"2026-11-19","descripcion":"Montagne","monto":28588.16,"moneda":"ARS","tipo":"personal","categoria":"Indumentaria personal","medio":"Tarjeta de crédito","tipoPago":"cuotas","cuotaActual":4,"totalCuotas":6,"notas":"VISA BBVA — compra del 31/07/26","id":"seed-2611-15","fuente":"resumen","tarjeta":"VISA BBVA","periodo":"2026-12"},{"fecha":"2026-11-19","descripcion":"Merpago*Numaskin","monto":18945.0,"moneda":"ARS","tipo":"personal","categoria":"Otro","medio":"Tarjeta de crédito","tipoPago":"cuotas","cuotaActual":4,"totalCuotas":6,"notas":"VISA BBVA — compra del 10/08/26","id":"seed-2611-16","fuente":"resumen","tarjeta":"VISA BBVA","periodo":"2026-12"},{"fecha":"2026-11-19","descripcion":"Merpago*Bidcom","monto":63189.55,"moneda":"ARS","tipo":"personal","categoria":"Otro","medio":"Tarjeta de crédito","tipoPago":"cuotas","cuotaActual":4,"totalCuotas":9,"notas":"VISA BBVA — compra del 18/08/26","id":"seed-2611-17","fuente":"resumen","tarjeta":"VISA BBVA","periodo":"2026-12"},{"fecha":"2026-11-19","descripcion":"Merpago*Walden Cases","monto":16720.97,"moneda":"ARS","tipo":"personal","categoria":"Otro","medio":"Tarjeta de crédito","tipoPago":"cuotas","cuotaActual":4,"totalCuotas":6,"notas":"VISA BBVA — compra del 19/08/26","id":"seed-2611-18","fuente":"resumen","tarjeta":"VISA BBVA","periodo":"2026-12"},{"fecha":"2026-11-19","descripcion":"Mercado Libre","monto":25747.66,"moneda":"ARS","tipo":"personal","categoria":"Otro","medio":"Tarjeta de crédito","tipoPago":"cuotas","cuotaActual":4,"totalCuotas":6,"notas":"VISA BBVA — compra del 19/08/26","id":"seed-2611-19","fuente":"resumen","tarjeta":"VISA BBVA","periodo":"2026-12"},{"fecha":"2026-11-19","descripcion":"Rio Shop Deco","monto":32499.98,"moneda":"ARS","tipo":"personal","categoria":"Otro","medio":"Tarjeta de crédito","tipoPago":"cuotas","cuotaActual":3,"totalCuotas":12,"notas":"VISA BBVA — compra del 19/08/26","id":"seed-2611-20","fuente":"resumen","tarjeta":"VISA BBVA","periodo":"2026-12"},{"fecha":"2026-11-19","descripcion":"Mercado Libre","monto":54999.9,"moneda":"ARS","tipo":"personal","categoria":"Otro","medio":"Tarjeta de crédito","tipoPago":"cuotas","cuotaActual":3,"totalCuotas":9,"notas":"VISA BBVA — compra del 21/08/26","id":"seed-2611-21","fuente":"resumen","tarjeta":"VISA BBVA","periodo":"2026-12"},{"fecha":"2026-11-19","descripcion":"Mercado Libre","monto":33011.93,"moneda":"ARS","tipo":"personal","categoria":"Otro","medio":"Tarjeta de crédito","tipoPago":"cuotas","cuotaActual":3,"totalCuotas":12,"notas":"VISA BBVA — compra del 23/08/26","id":"seed-2611-22","fuente":"resumen","tarjeta":"VISA BBVA","periodo":"2026-12"},{"fecha":"2026-11-19","descripcion":"Senna Automotores","monto":84950.0,"moneda":"ARS","tipo":"personal","categoria":"Transporte","medio":"Tarjeta de crédito","tipoPago":"cuotas","cuotaActual":3,"totalCuotas":6,"notas":"VISA BBVA — compra del 26/08/26","id":"seed-2611-23","fuente":"resumen","tarjeta":"VISA BBVA","periodo":"2026-12"},{"fecha":"2026-11-19","descripcion":"Rio Shop Deco","monto":23531.33,"moneda":"ARS","tipo":"personal","categoria":"Otro","medio":"Tarjeta de crédito","tipoPago":"cuotas","cuotaActual":3,"totalCuotas":6,"notas":"VISA BBVA — compra del 04/09/26","id":"seed-2611-24","fuente":"resumen","tarjeta":"VISA BBVA","periodo":"2026-12"},{"fecha":"2026-11-19","descripcion":"Mercado Libre","monto":175328.03,"moneda":"ARS","tipo":"personal","categoria":"Otro","medio":"Tarjeta de crédito","tipoPago":"cuotas","cuotaActual":2,"totalCuotas":6,"notas":"VISA BBVA — compra del 29/09/26","id":"seed-2611-25","fuente":"resumen","tarjeta":"VISA BBVA","periodo":"2026-12"},{"fecha":"2026-11-19","descripcion":"Merpago*Luxomust","monto":36550.0,"moneda":"ARS","tipo":"personal","categoria":"Otro","medio":"Tarjeta de crédito","tipoPago":"cuotas","cuotaActual":2,"totalCuotas":6,"notas":"VISA BBVA — compra del 07/10/26","id":"seed-2611-26","fuente":"resumen","tarjeta":"VISA BBVA","periodo":"2026-12"},{"fecha":"2026-11-19","descripcion":"PayU*Adidas","monto":87332.53,"moneda":"ARS","tipo":"personal","categoria":"Indumentaria personal","medio":"Tarjeta de crédito","tipoPago":"cuotas","cuotaActual":2,"totalCuotas":6,"notas":"VISA BBVA — compra del 07/10/26","id":"seed-2611-27","fuente":"resumen","tarjeta":"VISA BBVA","periodo":"2026-12"},{"fecha":"2026-11-02","descripcion":"Merpago*Lacoste","monto":93833.34,"moneda":"ARS","tipo":"personal","categoria":"Indumentaria personal","medio":"Tarjeta de crédito","tipoPago":"cuotas","cuotaActual":1,"totalCuotas":3,"notas":"VISA BBVA","id":"seed-2611-28","fuente":"resumen","tarjeta":"VISA BBVA","periodo":"2026-12"},{"fecha":"2026-11-04","descripcion":"Devolución Lacoste","monto":-57000.0,"moneda":"ARS","tipo":"personal","categoria":"Indumentaria personal","medio":"Tarjeta de crédito","tipoPago":"unico","notas":"VISA BBVA — devolución de compra","id":"seed-2611-dev","fuente":"resumen","tarjeta":"VISA BBVA","periodo":"2026-12"},{"fecha":"2026-11-04","descripcion":"OnCity.com","monto":133332.24,"moneda":"ARS","tipo":"negocio","categoria":"Negocio-Obras Sanitarias","medio":"Tarjeta de crédito","tipoPago":"cuotas","cuotaActual":1,"totalCuotas":9,"notas":"VISA BBVA — compra para Obras Sanitarias","id":"seed-2611-29","fuente":"resumen","tarjeta":"VISA BBVA","periodo":"2026-12"},{"fecha":"2026-11-04","descripcion":"OnCity.com","monto":93333.0,"moneda":"ARS","tipo":"negocio","categoria":"Negocio-Obras Sanitarias","medio":"Tarjeta de crédito","tipoPago":"cuotas","cuotaActual":1,"totalCuotas":12,"notas":"VISA BBVA — compra para Obras Sanitarias","id":"seed-2611-30","fuente":"resumen","tarjeta":"VISA BBVA","periodo":"2026-12"},{"fecha":"2026-11-04","descripcion":"OnCity.com","monto":54333.0,"moneda":"ARS","tipo":"negocio","categoria":"Negocio-Obras Sanitarias","medio":"Tarjeta de crédito","tipoPago":"cuotas","cuotaActual":1,"totalCuotas":3,"notas":"VISA BBVA — compra para Obras Sanitarias","id":"seed-2611-31","fuente":"resumen","tarjeta":"VISA BBVA","periodo":"2026-12"},{"fecha":"2026-11-04","descripcion":"OnCity.com","monto":32999.0,"moneda":"ARS","tipo":"negocio","categoria":"Negocio-Obras Sanitarias","medio":"Tarjeta de crédito","tipoPago":"unico","notas":"VISA BBVA — compra para Obras Sanitarias","id":"seed-2611-32","fuente":"resumen","tarjeta":"VISA BBVA","periodo":"2026-12"},{"fecha":"2026-11-05","descripcion":"PayU*Adidas","monto":189999.0,"moneda":"ARS","tipo":"personal","categoria":"Indumentaria personal","medio":"Tarjeta de crédito","tipoPago":"cuotas","cuotaActual":1,"totalCuotas":3,"notas":"VISA BBVA","id":"seed-2611-33","fuente":"resumen","tarjeta":"VISA BBVA","periodo":"2026-12"},{"fecha":"2026-10-22","descripcion":"Comisión Visa Black (mantenimiento)","monto":75206.61,"moneda":"ARS","tipo":"personal","categoria":"Otro","medio":"Tarjeta de crédito","tipoPago":"unico","notas":"VISA BBVA — cargo bancario","id":"seed-2611-34","fuente":"resumen","tarjeta":"VISA BBVA","periodo":"2026-12"},{"fecha":"2026-11-19","descripcion":"IVA 21% s/comisión","monto":15793.39,"moneda":"ARS","tipo":"personal","categoria":"Otro","medio":"Tarjeta de crédito","tipoPago":"unico","notas":"VISA BBVA — cargo bancario","id":"seed-2611-35","fuente":"resumen","tarjeta":"VISA BBVA","periodo":"2026-12"},{"fecha":"2026-10-29","descripcion":"Hipermercado Libertad","monto":34766.87,"moneda":"ARS","tipo":"personal","categoria":"Supermercado","medio":"Tarjeta de crédito","tipoPago":"cuotas","cuotaActual":11,"totalCuotas":11,"notas":"VISA HIPOTECARIO — compra del 26/12/25","id":"seed-hip-00","fuente":"resumen","tarjeta":"VISA HIPOTECARIO","periodo":"2026-11"},{"fecha":"2026-10-29","descripcion":"Merpago*Rollermarket","monto":31183.66,"moneda":"ARS","tipo":"personal","categoria":"Otro","medio":"Tarjeta de crédito","tipoPago":"cuotas","cuotaActual":10,"totalCuotas":12,"notas":"VISA HIPOTECARIO — compra del 27/12/25","id":"seed-hip-01","fuente":"resumen","tarjeta":"VISA HIPOTECARIO","periodo":"2026-11"},{"fecha":"2026-10-29","descripcion":"Merpago*Amazfit","monto":96985.5,"moneda":"ARS","tipo":"personal","categoria":"Otro","medio":"Tarjeta de crédito","tipoPago":"cuotas","cuotaActual":7,"totalCuotas":12,"notas":"VISA HIPOTECARIO — compra del 01/04/26","id":"seed-hip-02","fuente":"resumen","tarjeta":"VISA HIPOTECARIO","periodo":"2026-11"},{"fecha":"2026-10-29","descripcion":"Merpago*Lacoste","monto":74000.0,"moneda":"ARS","tipo":"personal","categoria":"Indumentaria personal","medio":"Tarjeta de crédito","tipoPago":"cuotas","cuotaActual":6,"totalCuotas":6,"notas":"VISA HIPOTECARIO — compra del 11/05/26","id":"seed-hip-03","fuente":"resumen","tarjeta":"VISA HIPOTECARIO","periodo":"2026-11"},{"fecha":"2026-10-29","descripcion":"PayU*Adidas","monto":34533.2,"moneda":"ARS","tipo":"personal","categoria":"Indumentaria personal","medio":"Tarjeta de crédito","tipoPago":"cuotas","cuotaActual":6,"totalCuotas":6,"notas":"VISA HIPOTECARIO — compra del 12/05/26","id":"seed-hip-04","fuente":"resumen","tarjeta":"VISA HIPOTECARIO","periodo":"2026-11"},{"fecha":"2026-10-29","descripcion":"Merpago*Wayfarer","monto":26794.55,"moneda":"ARS","tipo":"personal","categoria":"Otro","medio":"Tarjeta de crédito","tipoPago":"cuotas","cuotaActual":6,"totalCuotas":9,"notas":"VISA HIPOTECARIO — compra del 26/05/26","id":"seed-hip-05","fuente":"resumen","tarjeta":"VISA HIPOTECARIO","periodo":"2026-11"},{"fecha":"2026-10-29","descripcion":"PayU*Adidas","monto":165665.7,"moneda":"ARS","tipo":"personal","categoria":"Indumentaria personal","medio":"Tarjeta de crédito","tipoPago":"cuotas","cuotaActual":5,"totalCuotas":6,"notas":"VISA HIPOTECARIO — compra del 26/05/26","id":"seed-hip-06","fuente":"resumen","tarjeta":"VISA HIPOTECARIO","periodo":"2026-11"},{"fecha":"2026-10-29","descripcion":"Sidermaq","monto":186362.03,"moneda":"ARS","tipo":"negocio","categoria":"Negocio-Obras Sanitarias","medio":"Tarjeta de crédito","tipoPago":"cuotas","cuotaActual":5,"totalCuotas":6,"notas":"VISA HIPOTECARIO — compra del 29/05/26 — revisar: ¿es del Complejo?","id":"seed-hip-07","fuente":"resumen","tarjeta":"VISA HIPOTECARIO","periodo":"2026-11"},{"fecha":"2026-10-29","descripcion":"Ganga Home","monto":31265.41,"moneda":"ARS","tipo":"personal","categoria":"Otro","medio":"Tarjeta de crédito","tipoPago":"cuotas","cuotaActual":5,"totalCuotas":12,"notas":"VISA HIPOTECARIO — compra del 01/06/26","id":"seed-hip-08","fuente":"resumen","tarjeta":"VISA HIPOTECARIO","periodo":"2026-11"},{"fecha":"2026-10-29","descripcion":"Loja","monto":28000.0,"moneda":"ARS","tipo":"personal","categoria":"Otro","medio":"Tarjeta de crédito","tipoPago":"cuotas","cuotaActual":5,"totalCuotas":6,"notas":"VISA HIPOTECARIO — compra del 19/06/26 — revisar qué fue","id":"seed-hip-09","fuente":"resumen","tarjeta":"VISA HIPOTECARIO","periodo":"2026-11"},{"fecha":"2026-10-29","descripcion":"Merpago*Soxpiguesa","monto":159163.4,"moneda":"ARS","tipo":"negocio","categoria":"Negocio-NERON","medio":"Tarjeta de crédito","tipoPago":"cuotas","cuotaActual":5,"totalCuotas":6,"notas":"VISA HIPOTECARIO — compra del 26/06/26 — revisar: ¿medias para NERON?","id":"seed-hip-10","fuente":"resumen","tarjeta":"VISA HIPOTECARIO","periodo":"2026-11"},{"fecha":"2026-10-29","descripcion":"Merpago*World Sport SRL","monto":35749.58,"moneda":"ARS","tipo":"personal","categoria":"Otro","medio":"Tarjeta de crédito","tipoPago":"cuotas","cuotaActual":5,"totalCuotas":12,"notas":"VISA HIPOTECARIO — compra del 26/06/26 — revisar: ¿personal, NERON o Complejo?","id":"seed-hip-11","fuente":"resumen","tarjeta":"VISA HIPOTECARIO","periodo":"2026-11"},{"fecha":"2026-10-29","descripcion":"Hiperplaca","monto":103253.66,"moneda":"ARS","tipo":"negocio","categoria":"Negocio-Obras Sanitarias","medio":"Tarjeta de crédito","tipoPago":"cuotas","cuotaActual":4,"totalCuotas":6,"notas":"VISA HIPOTECARIO — compra del 01/07/26 — revisar: ¿es del Complejo?","id":"seed-hip-12","fuente":"resumen","tarjeta":"VISA HIPOTECARIO","periodo":"2026-11"},{"fecha":"2026-10-29","descripcion":"Merpago*Zensleep","monto":19998.33,"moneda":"ARS","tipo":"personal","categoria":"Otro","medio":"Tarjeta de crédito","tipoPago":"cuotas","cuotaActual":2,"totalCuotas":6,"notas":"VISA HIPOTECARIO — compra del 14/09/26","id":"seed-hip-13","fuente":"resumen","tarjeta":"VISA HIPOTECARIO","periodo":"2026-11"},{"fecha":"2026-10-02","descripcion":"Hudson Cocina","monto":25140.75,"moneda":"ARS","tipo":"personal","categoria":"Otro","medio":"Tarjeta de crédito","tipoPago":"cuotas","cuotaActual":1,"totalCuotas":6,"notas":"VISA HIPOTECARIO","id":"seed-hip-14","fuente":"resumen","tarjeta":"VISA HIPOTECARIO","periodo":"2026-11"},{"fecha":"2026-10-08","descripcion":"Sommer Collection","monto":42168.35,"moneda":"ARS","tipo":"personal","categoria":"Otro","medio":"Tarjeta de crédito","tipoPago":"cuotas","cuotaActual":1,"totalCuotas":6,"notas":"VISA HIPOTECARIO","id":"seed-hip-15","fuente":"resumen","tarjeta":"VISA HIPOTECARIO","periodo":"2026-11"},{"fecha":"2026-10-08","descripcion":"DirecTV e-commerce","monto":29000.0,"moneda":"ARS","tipo":"personal","categoria":"Servicios","medio":"Tarjeta de crédito","tipoPago":"recurrente","notas":"VISA HIPOTECARIO","id":"seed-hip-16","fuente":"resumen","tarjeta":"VISA HIPOTECARIO","periodo":"2026-11"},{"fecha":"2026-10-14","descripcion":"Pago TIC Qivoxchimba","monto":42500.0,"moneda":"ARS","tipo":"personal","categoria":"Otro","medio":"Tarjeta de crédito","tipoPago":"unico","notas":"VISA HIPOTECARIO — revisar qué fue","id":"seed-hip-17","fuente":"resumen","tarjeta":"VISA HIPOTECARIO","periodo":"2026-11"},{"fecha":"2026-10-20","descripcion":"Starlink Argentina","monto":65000.0,"moneda":"ARS","tipo":"personal","categoria":"Servicios","medio":"Tarjeta de crédito","tipoPago":"recurrente","notas":"VISA HIPOTECARIO — revisar: ¿casa o negocio?","id":"seed-hip-18","fuente":"resumen","tarjeta":"VISA HIPOTECARIO","periodo":"2026-11"},{"fecha":"2026-10-27","descripcion":"Cable Express (cta 127561)","monto":44242.0,"moneda":"ARS","tipo":"personal","categoria":"Servicios","medio":"Tarjeta de crédito","tipoPago":"recurrente","notas":"VISA HIPOTECARIO — revisar: ¿de quién es esta cuenta?","id":"seed-hip-19","fuente":"resumen","tarjeta":"VISA HIPOTECARIO","periodo":"2026-11"},{"fecha":"2026-10-08","descripcion":"Apple.com/bill","monto":12.99,"moneda":"USD","tipo":"personal","categoria":"Entretenimiento","medio":"Tarjeta de crédito","tipoPago":"recurrente","notas":"VISA HIPOTECARIO","id":"seed-hip-20","fuente":"resumen","tarjeta":"VISA HIPOTECARIO","periodo":"2026-11"},{"fecha":"2026-10-19","descripcion":"Apple.com/bill","monto":20.0,"moneda":"USD","tipo":"personal","categoria":"Entretenimiento","medio":"Tarjeta de crédito","tipoPago":"recurrente","notas":"VISA HIPOTECARIO","id":"seed-hip-21","fuente":"resumen","tarjeta":"VISA HIPOTECARIO","periodo":"2026-11"},{"fecha":"2026-10-20","descripcion":"Apple.com/bill","monto":9.49,"moneda":"USD","tipo":"personal","categoria":"Entretenimiento","medio":"Tarjeta de crédito","tipoPago":"recurrente","notas":"VISA HIPOTECARIO","id":"seed-hip-22","fuente":"resumen","tarjeta":"VISA HIPOTECARIO","periodo":"2026-11"},{"fecha":"2026-10-23","descripcion":"Apple.com/bill","monto":12.49,"moneda":"USD","tipo":"personal","categoria":"Entretenimiento","medio":"Tarjeta de crédito","tipoPago":"recurrente","notas":"VISA HIPOTECARIO","id":"seed-hip-23","fuente":"resumen","tarjeta":"VISA HIPOTECARIO","periodo":"2026-11"},{"fecha":"2026-10-24","descripcion":"OpenAI ChatGPT","monto":20.0,"moneda":"USD","tipo":"personal","categoria":"Servicios","medio":"Tarjeta de crédito","tipoPago":"recurrente","notas":"VISA HIPOTECARIO","id":"seed-hip-24","fuente":"resumen","tarjeta":"VISA HIPOTECARIO","periodo":"2026-11"},{"fecha":"2026-10-25","descripcion":"Google WhatsApp","monto":7.29,"moneda":"USD","tipo":"personal","categoria":"Servicios","medio":"Tarjeta de crédito","tipoPago":"recurrente","notas":"VISA HIPOTECARIO","id":"seed-hip-25","fuente":"resumen","tarjeta":"VISA HIPOTECARIO","periodo":"2026-11"},{"fecha":"2026-10-27","descripcion":"Apple.com/bill","monto":2.99,"moneda":"USD","tipo":"personal","categoria":"Entretenimiento","medio":"Tarjeta de crédito","tipoPago":"recurrente","notas":"VISA HIPOTECARIO","id":"seed-hip-26","fuente":"resumen","tarjeta":"VISA HIPOTECARIO","periodo":"2026-11"},{"fecha":"2026-10-29","descripcion":"IVA RG 4240 21%","monto":3073.05,"moneda":"ARS","tipo":"personal","categoria":"Otro","medio":"Tarjeta de crédito","tipoPago":"unico","notas":"VISA HIPOTECARIO — impuesto s/servicios digitales en USD","id":"seed-hip-27","fuente":"resumen","tarjeta":"VISA HIPOTECARIO","periodo":"2026-11"},{"fecha":"2026-10-29","descripcion":"IVA RG 4240 21%","monto":3328.86,"moneda":"ARS","tipo":"personal","categoria":"Otro","medio":"Tarjeta de crédito","tipoPago":"unico","notas":"VISA HIPOTECARIO — impuesto s/servicios digitales en USD","id":"seed-hip-28","fuente":"resumen","tarjeta":"VISA HIPOTECARIO","periodo":"2026-11"},{"fecha":"2026-10-29","descripcion":"Percepción RG 5617 30%","monto":39436.65,"moneda":"ARS","tipo":"personal","categoria":"Otro","medio":"Tarjeta de crédito","tipoPago":"unico","notas":"VISA HIPOTECARIO — percepción s/consumos en USD (recuperable en Ganancias/Bienes Personales)","id":"seed-hip-29","fuente":"resumen","tarjeta":"VISA HIPOTECARIO","periodo":"2026-11"},{"fecha":"2026-10-02","descripcion":"Cashback Patagonia","monto":-20000.0,"moneda":"ARS","tipo":"personal","categoria":"Otro","medio":"Tarjeta de crédito","tipoPago":"unico","notas":"VISA PATAGONIA — reintegro del banco","id":"seed-2611-cb","fuente":"resumen","tarjeta":"VISA PATAGONIA","periodo":"2026-11"}];
 
 // ── KEYS ──────────────────────────────────────────────────────
 var STORE='gastos_v1', STORE_P='gastos_periodo_v1', STORE_CFG='gastos_config_v1', STORE_FB='gastos_fb_v1';
 
 // ── STATE ─────────────────────────────────────────────────────
 var txs=[], review=[], periodo='', filtros={mes:'',tipo:'',cat:'',medio:'',reint:'',q:''}, rF={mes:'',tipo:''}, chartM=null;
-var config={catsPersonal:[].concat(DEFAULT_CATS_P),catsNegocio:[].concat(DEFAULT_CATS_N),medios:[].concat(DEFAULT_MEDIOS)};
+var config={catsPersonal:[].concat(DEFAULT_CATS_P),catsNegocio:[].concat(DEFAULT_CATS_N),medios:[].concat(DEFAULT_MEDIOS),tarjetas:JSON.parse(JSON.stringify(DEFAULT_TARJETAS)),pagados:{}};
+var mesSel='', chartP=null, estCache=[];
+function mergeConfig(c){if(!c)return;['catsPersonal','catsNegocio','medios','tarjetas','pagados'].forEach(function(k){if(c[k])config[k]=c[k];});}
 var tipoPagoActual='unico';
 var db=null;
 
@@ -411,10 +457,10 @@ async function cargarDesdeFirebase(){
   try{
     var snap=await db.collection('gastos').get();
     var arr=[];snap.forEach(function(d){arr.push(d.data());});
-    if(arr.length){txs=arr;guardarLocal();renderTabla();}
+    if(arr.length){txs=arr.map(migrarTx);guardarLocal();renderActual();}
     // config
     var cfgDoc=await db.collection('config').doc('settings').get();
-    if(cfgDoc.exists){var d=cfgDoc.data();if(d.catsPersonal)config.catsPersonal=d.catsPersonal;if(d.catsNegocio)config.catsNegocio=d.catsNegocio;if(d.medios)config.medios=d.medios;if(d.periodo)periodo=d.periodo;guardarConfigLocal();renderPeriodo();}
+    if(cfgDoc.exists){mergeConfig(cfgDoc.data());guardarConfigLocal();renderActual();}
   }catch(e){console.warn('Firebase load error',e);}
 }
 
@@ -435,14 +481,14 @@ async function borrarTxFirebase(id){
 
 async function guardarConfigFirebase(){
   if(!db)return;
-  try{await db.collection('config').doc('settings').set({catsPersonal:config.catsPersonal,catsNegocio:config.catsNegocio,medios:config.medios,periodo:periodo});}catch(e){console.warn(e);}
+  try{await db.collection('config').doc('settings').set({catsPersonal:config.catsPersonal,catsNegocio:config.catsNegocio,medios:config.medios,tarjetas:config.tarjetas,pagados:config.pagados});}catch(e){console.warn(e);}
 }
 
 // ── LOCAL STORAGE ─────────────────────────────────────────────
 function cargarLocal(){
   try{txs=JSON.parse(localStorage.getItem(STORE))||[];}catch{txs=[];}
   try{periodo=localStorage.getItem(STORE_P)||'';}catch{periodo='';}
-  try{var c=JSON.parse(localStorage.getItem(STORE_CFG));if(c){if(c.catsPersonal)config.catsPersonal=c.catsPersonal;if(c.catsNegocio)config.catsNegocio=c.catsNegocio;if(c.medios)config.medios=c.medios;}}catch{}
+  try{mergeConfig(JSON.parse(localStorage.getItem(STORE_CFG)));}catch{}
 }
 function guardarLocal(){localStorage.setItem(STORE,JSON.stringify(txs));}
 function guardarConfigLocal(){localStorage.setItem(STORE_CFG,JSON.stringify(config));if(periodo)localStorage.setItem(STORE_P,periodo);}
@@ -459,8 +505,57 @@ function setCats(id,tipo,sel){var el=document.getElementById(id);sel=sel||'';var
 function catOpts(tipo,sel){return(tipo==='negocio'?config.catsNegocio:config.catsPersonal).map(function(c){return'<option value="'+esc(c)+'"'+(c===sel?' selected':'')+'>'+c+'</option>';}).join('');}
 function medioOpts(sel){return config.medios.map(function(m){return'<option value="'+esc(m)+'"'+(m===sel?' selected':'')+'>'+m+'</option>';}).join('');}
 function normReint(v){if(v===true||v==='pendiente'||v==='si'||v==='sí')return'pendiente';if(v==='cobrado')return'cobrado';return'';}
-function cuenta(t){return t.monto>0&&!t.reintegro&&(t.moneda||'ARS')==='ARS';}
-function cuentaUSD(t){return t.monto>0&&!t.reintegro&&t.moneda==='USD';}
+function cuenta(t){return t.monto&&!t.reintegro&&(t.moneda||'ARS')==='ARS';}
+function cuentaUSD(t){return t.monto&&!t.reintegro&&t.moneda==='USD';}
+// ── MESES DE PAGO ──
+function pad2(n){return String(n).padStart(2,'0');}
+function mesActual(){var d=new Date();return d.getFullYear()+'-'+pad2(d.getMonth()+1);}
+function addMes(ym,n){var p=ym.split('-');var d=new Date(+p[0],+p[1]-1+n,1);return d.getFullYear()+'-'+pad2(d.getMonth()+1);}
+function difMes(a,b){var pa=a.split('-'),pb=b.split('-');return(pb[0]-pa[0])*12+(pb[1]-pa[1]);}
+function mesLargo(ym){if(!ym)return'—';var p=ym.split('-');return MESES[+p[1]-1]+' '+p[0];}
+function getTarjeta(n){return config.tarjetas.find(function(c){return c.nombre===n;});}
+function calcPeriodo(fecha,tarjeta){if(!fecha)return'';var ym=fecha.slice(0,7);var c=tarjeta&&getTarjeta(tarjeta);if(!c)return ym;return addMes(ym,(+fecha.slice(8,10))<=c.cierre?1:2);}
+function medioLabel(t){return t.tarjeta||t.medio||'—';}
+function medioValor(t){return t.tarjeta?'card:'+t.tarjeta:'medio:'+(t.medio||'');}
+function medioCombOpts(sel){
+  var o=config.tarjetas.map(function(c){var v='card:'+c.nombre;return'<option value="'+esc(v)+'"'+(v===sel?' selected':'')+'>💳 '+esc(c.nombre)+'</option>';});
+  config.medios.filter(function(m){return m!=='Tarjeta de crédito';}).forEach(function(m){var v='medio:'+m;o.push('<option value="'+esc(v)+'"'+(v===sel?' selected':'')+'>'+esc(m)+'</option>');});
+  if(sel&&o.join('').indexOf('value="'+esc(sel)+'"')<0)o.push('<option value="'+esc(sel)+'" selected>'+esc(sel.split(':').slice(1).join(':'))+'</option>');
+  return o.join('');
+}
+function aplicarMedio(t,val){var k=val.indexOf(':');var tipo=val.slice(0,k),v=val.slice(k+1);if(tipo==='card'){t.medio='Tarjeta de crédito';t.tarjeta=v;}else{t.medio=v;t.tarjeta='';}}
+function migrarTx(t){
+  if(t.tarjeta===undefined){var m=(t.notas||'').match(/VISA (HIPOTECARIO|BBVA|PATAGONIA)/i);t.tarjeta=(m&&t.medio!=='Efectivo')?'VISA '+m[1].toUpperCase():'';}
+  if(!t.periodo){var p=calcPeriodo(t.fecha,t.tarjeta);if(t.tipoPago==='cuotas'&&t.cuotaActual>1&&t.fuente==='manual')p=addMes(p,t.cuotaActual-1);t.periodo=p;}
+  return t;
+}
+function normTxt(x){return String(x||'').toLowerCase().replace(/\s+/g,' ').trim();}
+function keyCuota(t){return[normTxt(t.descripcion),t.totalCuotas,Math.round(t.monto),medioLabel(t),t.moneda].join('|');}
+function keyRec(t){return[normTxt(t.descripcion),medioLabel(t),t.moneda].join('|');}
+// Proyección: cuotas que siguen y recurrentes que se repiten
+function proyectar(P){
+  var out=[],grupos={},rec={};
+  txs.forEach(function(t){
+    if(!t.periodo)return;
+    if(t.tipoPago==='cuotas'&&t.totalCuotas){var k=keyCuota(t);(grupos[k]=grupos[k]||[]).push(t);}
+    else if(t.tipoPago==='recurrente'){var k2=keyRec(t);(rec[k2]=rec[k2]||[]).push(t);}
+  });
+  Object.keys(grupos).forEach(function(k){
+    var arr=grupos[k];if(arr.some(function(t){return t.periodo===P;}))return;
+    var prev=arr.filter(function(t){return t.periodo<P;}).sort(function(a,b){return a.periodo===b.periodo?(b.cuotaActual||1)-(a.cuotaActual||1):(a.periodo<b.periodo?1:-1);});
+    if(!prev.length)return;var last=prev[0];var n=(last.cuotaActual||1)+difMes(last.periodo,P);
+    if(n<=last.totalCuotas)out.push(estimar(last,P,{cuotaActual:n}));
+  });
+  Object.keys(rec).forEach(function(k){
+    var arr=rec[k];if(arr.some(function(t){return t.periodo===P;}))return;
+    var prev=arr.filter(function(t){return t.periodo<P;});if(!prev.length)return;
+    var Q=prev.reduce(function(m,t){return t.periodo>m?t.periodo:m;},'');
+    prev.filter(function(t){return t.periodo===Q;}).forEach(function(t){out.push(estimar(t,P,{}));});
+  });
+  return out;
+}
+function estimar(t,P,extra){var c=JSON.parse(JSON.stringify(t));c.id='est-'+t.id+'-'+P;c.periodo=P;c.estimado=true;c.origen=t.id;c.fecha='';if(c.reintegro)c.reintegro='pendiente';Object.keys(extra).forEach(function(k){c[k]=extra[k];});return c;}
+function itemsDelMes(P){return txs.filter(function(t){return t.periodo===P;}).concat(proyectar(P));}
 function reintOpts(sel){sel=sel||'';return[['','—'],['pendiente','⏳ Pendiente'],['cobrado','✅ Cobrado']].map(function(o){return'<option value="'+o[0]+'"'+(o[0]===sel?' selected':'')+'>'+o[1]+'</option>';}).join('');}
 function reintCls(v){return v==='pendiente'?' pend':(v==='cobrado'?' cob':'');}
 function toast(msg,type){var el=document.getElementById('toast');el.textContent=msg;el.className='show'+(type?' '+type:'');clearTimeout(el._t);el._t=setTimeout(function(){el.className='';},3500);}
@@ -471,33 +566,31 @@ function setTipoPago(tp){
   tipoPagoActual=tp;
   document.querySelectorAll('.tipo-pago-btn').forEach(function(b){b.classList.toggle('active',b.dataset.tp===tp);});
   document.getElementById('cuotas-fields').style.display=(tp==='cuotas'?'block':'none');
+  if(document.getElementById('in-periodo'))actualizarPeriodoForm();
 }
 
 // ── PERIODO ───────────────────────────────────────────────────
-function renderPeriodo(){document.getElementById('periodo-display').textContent=periodo?(MESES[+periodo.split('-')[1]-1]+' '+periodo.split('-')[0]):'Sin definir';}
-function editarPeriodo(){document.getElementById('periodo-display').style.display='none';var i=document.getElementById('periodo-input');i.value=periodo||new Date().toISOString().slice(0,7);i.style.display='inline-block';i.focus();}
-function guardarPeriodo(v){periodo=v;guardarConfig();cancelarPeriodo();renderPeriodo();toast('Período actualizado','ok');}
-function cancelarPeriodo(){document.getElementById('periodo-input').style.display='none';document.getElementById('periodo-display').style.display='inline-block';}
+
+
 
 // ── FILTROS ───────────────────────────────────────────────────
 function getFiltered(){
   return txs.filter(function(t){
-    var ym=(t.fecha||'').slice(0,7);
-    if(filtros.mes&&ym!==filtros.mes)return false;
+    if(filtros.mes&&t.periodo!==filtros.mes)return false;
     if(filtros.tipo&&t.tipo!==filtros.tipo)return false;
     if(filtros.cat&&t.categoria!==filtros.cat)return false;
-    if(filtros.medio&&t.medio!==filtros.medio)return false;
+    if(filtros.medio&&medioLabel(t)!==filtros.medio)return false;
     if(filtros.reint){if(filtros.reint==='no'){if(t.reintegro)return false;}else if(t.reintegro!==filtros.reint)return false;}
     if(filtros.q){var q=filtros.q.toLowerCase();if(!(t.descripcion||'').toLowerCase().includes(q)&&!(t.notas||'').toLowerCase().includes(q))return false;}
     return true;
-  }).sort(function(a,b){return(b.fecha||'').localeCompare(a.fecha||'');});
+  }).sort(function(a,b){return((b.periodo||'')+(b.fecha||'')).localeCompare((a.periodo||'')+(a.fecha||''));});
 }
 function clearFilters(){filtros={mes:'',tipo:'',cat:'',medio:'',reint:'',q:''};['f-mes','f-tipo','f-cat','f-medio','f-reint'].forEach(function(id){document.getElementById(id).value='';});document.getElementById('f-q').value='';renderTabla();}
 function llenarFiltros(){
-  var meses=[...new Set(txs.map(function(t){return(t.fecha||'').slice(0,7);}).filter(Boolean))].sort().reverse();
+  var meses=[...new Set(txs.map(function(t){return t.periodo;}).filter(Boolean))].sort().reverse();
   var cats=[...new Set(txs.map(function(t){return t.categoria;}).filter(Boolean))].sort();
-  var medios=[...new Set(txs.map(function(t){return t.medio;}).filter(Boolean))].sort();
-  llenarSel('f-mes',meses,ymLabel,true);llenarSel('f-cat',cats,function(v){return v;},true);llenarSel('f-medio',medios,function(v){return v;},true);llenarSel('r-mes',meses,ymLabel,true);
+  var medios=[...new Set(txs.map(medioLabel).filter(Boolean))].sort();
+  llenarSel('f-mes',meses,ymLabel,true);llenarSel('f-cat',cats,function(v){return v;},true);llenarSel('f-medio',medios,function(v){return v;},true);
 }
 function llenarSel(id,vals,lFn,kf){var el=document.getElementById(id);var cur=el.value;while(el.options.length>(kf?1:0))el.remove(kf?1:0);vals.forEach(function(v){var o=document.createElement('option');o.value=v;o.textContent=lFn(v);el.appendChild(o);});if(vals.includes(cur))el.value=cur;}
 
@@ -526,11 +619,12 @@ function renderTabla(){
     var pagoCell='—';
     if(t.tipoPago==='cuotas'&&t.totalCuotas)pagoCell='<span class="cuota-badge">'+t.cuotaActual+'/'+t.totalCuotas+'</span>';
     else if(t.tipoPago==='recurrente')pagoCell='<span class="recurrente-badge">🔄 Recurrente</span>';
-    return '<tr'+(t.reintegro?' style="opacity:.75"':'')+'><td style="white-space:nowrap;color:var(--text2);font-size:12px">'+fmtF(t.fecha)+'</td><td style="max-width:240px"><input class="ei" value="'+esc(t.descripcion)+'" style="min-width:130px" onchange="editTx(\''+t.id+'\',\'descripcion\',this.value)"></td><td style="text-align:right;white-space:nowrap"><span class="amount '+(t.monto>=0?'pos':'neg')+'">'+fmt$(t.monto,t.moneda)+'</span>'+(t.moneda!=='ARS'?'<br><span style="font-size:10px;color:var(--text3)">'+t.moneda+'</span>':'')+'</td><td><select class="es" onchange="editTipo(\''+t.id+'\',this.value)"><option value="personal"'+(t.tipo==='personal'?' selected':'')+'>Personal</option><option value="negocio"'+(t.tipo==='negocio'?' selected':'')+'>Negocio</option></select></td><td><select class="es" id="ecat-'+t.id+'" onchange="editTx(\''+t.id+'\',\'categoria\',this.value)">'+catOpts(t.tipo,t.categoria)+'</select></td><td><select class="es" onchange="editTx(\''+t.id+'\',\'medio\',this.value)">'+medioOpts(t.medio)+'</select></td><td>'+pagoCell+'</td><td><select class="es reint-sel'+reintCls(t.reintegro)+'" onchange="editReint(\''+t.id+'\',this)">'+reintOpts(t.reintegro)+'</select></td><td style="max-width:140px"><input class="ei" value="'+esc(t.notas||'')+'" placeholder="—" style="min-width:80px" onchange="editTx(\''+t.id+'\',\'notas\',this.value)"></td><td><button class="btn-del" onclick="eliminar(\''+t.id+'\')">🗑</button></td></tr>';
+    return '<tr'+(t.reintegro?' style="opacity:.75"':'')+'><td style="white-space:nowrap;color:var(--text2);font-size:12px">'+fmtF(t.fecha)+'</td><td style="max-width:240px"><input class="ei" value="'+esc(t.descripcion)+'" style="min-width:130px" onchange="editTx(\''+t.id+'\',\'descripcion\',this.value)"></td><td style="text-align:right;white-space:nowrap"><span class="amount '+(t.monto>=0?'pos':'neg')+'">'+fmt$(t.monto,t.moneda)+'</span>'+(t.moneda!=='ARS'?'<br><span style="font-size:10px;color:var(--text3)">'+t.moneda+'</span>':'')+'</td><td><select class="es" onchange="editTipo(\''+t.id+'\',this.value)"><option value="personal"'+(t.tipo==='personal'?' selected':'')+'>Personal</option><option value="negocio"'+(t.tipo==='negocio'?' selected':'')+'>Negocio</option></select></td><td><select class="es" id="ecat-'+t.id+'" onchange="editTx(\''+t.id+'\',\'categoria\',this.value)">'+catOpts(t.tipo,t.categoria)+'</select></td><td><select class="es" onchange="editMedio(\''+t.id+'\',this.value)">'+medioCombOpts(medioValor(t))+'</select></td><td><input type="month" class="ei" style="width:130px" value="'+(t.periodo||'')+'" onchange="editTx(\''+t.id+'\',\'periodo\',this.value)"></td><td>'+pagoCell+'</td><td><select class="es reint-sel'+reintCls(t.reintegro)+'" onchange="editReint(\''+t.id+'\',this)">'+reintOpts(t.reintegro)+'</select></td><td style="max-width:140px"><input class="ei" value="'+esc(t.notas||'')+'" placeholder="—" style="min-width:80px" onchange="editTx(\''+t.id+'\',\'notas\',this.value)"></td><td><button class="btn-del" onclick="eliminar(\''+t.id+'\')">🗑</button></td></tr>';
   }).join('');
 }
 function editTx(id,campo,val){var t=txs.find(function(t){return t.id===id;});if(t){t[campo]=val;guardar();renderTotals(getFiltered(),'totals-gastos');}}
 function editTipo(id,tipo){var t=txs.find(function(t){return t.id===id;});if(!t)return;t.tipo=tipo;t.categoria=tipo==='negocio'?config.catsNegocio[0]:config.catsPersonal[0];guardar();var s=document.getElementById('ecat-'+id);if(s)s.innerHTML=catOpts(tipo,t.categoria);renderTotals(getFiltered(),'totals-gastos');}
+function editMedio(id,val){var t=txs.find(function(t){return t.id===id;});if(!t)return;aplicarMedio(t,val);t.periodo=calcPeriodo(t.fecha,t.tarjeta)||t.periodo;guardar();renderTabla();}
 function editReint(id,el){var t=txs.find(function(t){return t.id===id;});if(!t)return;t.reintegro=el.value;el.className='es reint-sel'+reintCls(el.value);guardar();renderTotals(getFiltered(),'totals-gastos');}
 function eliminar(id){if(!confirm('¿Eliminar esta transacción?'))return;txs=txs.filter(function(t){return t.id!==id;});guardar();borrarTxFirebase(id);renderTabla();}
 
@@ -542,19 +636,32 @@ function guardarManual(){
   var moneda=document.getElementById('in-moneda').value;
   var tipo=document.getElementById('in-tipo').value;
   var categoria=document.getElementById('in-cat').value;
-  var medio=document.getElementById('in-medio').value;
   var notas=document.getElementById('in-notas').value.trim();
+  var periodo=document.getElementById('in-periodo').value;
   if(!descripcion)return toast('Ingresá una descripción','err');
   if(!fecha)return toast('Seleccioná una fecha','err');
   if(!monto||isNaN(monto))return toast('Ingresá un monto válido','err');
-  var tx={id:uid(),fecha:fecha,descripcion:descripcion,monto:monto,moneda:moneda,tipo:tipo,categoria:categoria,medio:medio,notas:notas,tipoPago:tipoPagoActual,reintegro:document.getElementById('in-reint').checked?'pendiente':'',fuente:'manual',creadoEn:new Date().toISOString()};
+  var tx={id:uid(),fecha:fecha,descripcion:descripcion,monto:monto,moneda:moneda,tipo:tipo,categoria:categoria,notas:notas,tipoPago:tipoPagoActual,reintegro:document.getElementById('in-reint').checked?'pendiente':'',fuente:'manual',creadoEn:new Date().toISOString()};
+  aplicarMedio(tx,document.getElementById('in-medio').value);
   if(tipoPagoActual==='cuotas'){
     var total=parseInt(document.getElementById('in-total-cuotas').value)||0;
     var actual=parseInt(document.getElementById('in-cuota-actual').value)||1;
     if(!total)return toast('Ingresá el total de cuotas','err');
-    tx.totalCuotas=total;tx.cuotaActual=actual;
+    if(actual>total)return toast('La cuota no puede ser mayor al total','err');
+    tx.totalCuotas=total;tx.cuotaActual=actual;tx.monto=Math.round(monto/total*100)/100;
   }
-  txs.push(tx);guardar();limpiarForm();renderTabla();toast('Gasto guardado','ok');switchTab('gastos');
+  tx.periodo=periodo||calcPeriodo(fecha,tx.tarjeta);
+  txs.push(tx);guardar();limpiarForm();renderTabla();
+  toast('Gasto guardado — se paga en '+mesLargo(tx.periodo),'ok');mesSel=tx.periodo;switchTab('mes');
+}
+function actualizarPeriodoForm(){
+  var fecha=document.getElementById('in-fecha').value;var val=document.getElementById('in-medio').value;
+  var t={};aplicarMedio(t,val);var p=calcPeriodo(fecha,t.tarjeta);
+  if(tipoPagoActual==='cuotas'){var k=parseInt(document.getElementById('in-cuota-actual').value)||1;if(p&&k>1)p=addMes(p,k-1);}
+  document.getElementById('in-periodo').value=p;
+  var c=t.tarjeta&&getTarjeta(t.tarjeta);
+  document.getElementById('in-periodo-hint').textContent=c&&p?('Cierra el '+c.cierre+' · vence el '+pad2(c.vto)+'/'+p.slice(5,7)):'';
+  document.getElementById('lbl-monto').textContent=tipoPagoActual==='cuotas'?'Monto total de la compra':'Monto';
 }
 function limpiarForm(){
   document.getElementById('in-fecha').value=new Date().toISOString().slice(0,10);
@@ -563,12 +670,12 @@ function limpiarForm(){
   document.getElementById('in-moneda').value='ARS';
   document.getElementById('in-tipo').value='personal';
   setCats('in-cat','personal');
-  document.getElementById('in-medio').innerHTML=medioOpts('Efectivo');
-  document.getElementById('in-medio').value='Efectivo';
+  document.getElementById('in-medio').innerHTML=medioCombOpts('medio:Efectivo');
   document.getElementById('in-total-cuotas').value='';
   document.getElementById('in-cuota-actual').value='';
   document.getElementById('in-reint').checked=false;
   setTipoPago('unico');
+  actualizarPeriodoForm();
 }
 
 // ── IMPORTAR JSON ─────────────────────────────────────────────
@@ -579,8 +686,8 @@ function importarJSON(){
   var parsed;
   try{parsed=parseJSON(raw);if(!Array.isArray(parsed)||!parsed.length)throw new Error('Array vacío o inválido');}
   catch(e){document.getElementById('error-json-msg').textContent='JSON inválido: '+e.message;errEl.style.display='block';return;}
-  review=parsed.map(function(t){return{id:uid(),fecha:t.fecha||'',descripcion:t.descripcion||t.description||'',monto:parseFloat(t.monto||t.amount||0),moneda:t.moneda||t.currency||'ARS',tipo:t.tipo||t.type||'personal',categoria:t.categoria||t.category||'Otro',medio:t.medio||'Tarjeta de crédito',notas:t.notas||'',tipoPago:t.tipoPago||'unico',totalCuotas:t.totalCuotas?parseInt(t.totalCuotas):undefined,cuotaActual:t.cuotaActual?parseInt(t.cuotaActual):undefined,reintegro:normReint(t.reintegro),fuente:'json',creadoEn:new Date().toISOString()};});
-  review.forEach(function(t){Object.keys(t).forEach(function(k){if(t[k]===undefined)delete t[k];});});
+  review=parsed.map(function(t){return{id:uid(),fecha:t.fecha||'',descripcion:t.descripcion||t.description||'',monto:parseFloat(t.monto||t.amount||0),moneda:t.moneda||t.currency||'ARS',tipo:t.tipo||t.type||'personal',categoria:t.categoria||t.category||'Otro',medio:t.medio||'Tarjeta de crédito',notas:t.notas||'',tipoPago:t.tipoPago||'unico',totalCuotas:t.totalCuotas?parseInt(t.totalCuotas):undefined,cuotaActual:t.cuotaActual?parseInt(t.cuotaActual):undefined,reintegro:normReint(t.reintegro),tarjeta:t.tarjeta,periodo:t.periodo||'',fuente:'json',creadoEn:new Date().toISOString()};});
+  review.forEach(function(t){Object.keys(t).forEach(function(k){if(t[k]===undefined)delete t[k];});migrarTx(t);});
   document.getElementById('json-import-area').value='';
   renderReview('Importación ('+review.length+' transacciones)');
   toast(review.length+' transacciones listas para revisar','ok');
@@ -590,7 +697,7 @@ function renderReview(fname){
   document.getElementById('review-area').style.display='block';
   document.getElementById('review-meta').innerHTML='<strong>'+esc(fname)+'</strong> — Revisá y corregí antes de guardar.';
   document.getElementById('review-tbody').innerHTML=review.map(function(t,i){
-    return '<tr><td><input type="checkbox" class="rchk" data-i="'+i+'" checked></td><td><input class="ri" type="date" value="'+(t.fecha||'')+'" onchange="review['+i+'].fecha=this.value" style="width:130px"></td><td><input class="ri" type="text" value="'+esc(t.descripcion)+'" onchange="review['+i+'].descripcion=this.value" style="width:220px"></td><td style="text-align:right;white-space:nowrap"><span class="amount '+(t.monto>=0?'pos':'neg')+'">'+fmt$(t.monto,t.moneda)+'</span></td><td><select class="ri" onchange="editRevTipo('+i+',this.value)"><option value="personal"'+(t.tipo==='personal'?' selected':'')+'>Personal</option><option value="negocio"'+(t.tipo==='negocio'?' selected':'')+'>Negocio</option></select></td><td><select class="ri" id="rcat-'+i+'" onchange="review['+i+'].categoria=this.value">'+catOpts(t.tipo,t.categoria)+'</select></td><td><select class="ri" onchange="review['+i+'].medio=this.value">'+medioOpts(t.medio)+'</select></td><td><select class="ri reint-sel'+reintCls(t.reintegro)+'" onchange="review['+i+'].reintegro=this.value;this.className=\'ri reint-sel\'+reintCls(this.value)">'+reintOpts(t.reintegro)+'</select></td></tr>';
+    return '<tr><td><input type="checkbox" class="rchk" data-i="'+i+'" checked></td><td><input class="ri" type="date" value="'+(t.fecha||'')+'" onchange="review['+i+'].fecha=this.value" style="width:130px"></td><td><input class="ri" type="text" value="'+esc(t.descripcion)+'" onchange="review['+i+'].descripcion=this.value" style="width:220px"></td><td style="text-align:right;white-space:nowrap"><span class="amount '+(t.monto>=0?'pos':'neg')+'">'+fmt$(t.monto,t.moneda)+'</span></td><td><select class="ri" onchange="editRevTipo('+i+',this.value)"><option value="personal"'+(t.tipo==='personal'?' selected':'')+'>Personal</option><option value="negocio"'+(t.tipo==='negocio'?' selected':'')+'>Negocio</option></select></td><td><select class="ri" id="rcat-'+i+'" onchange="review['+i+'].categoria=this.value">'+catOpts(t.tipo,t.categoria)+'</select></td><td><select class="ri" onchange="aplicarMedio(review['+i+'],this.value);review['+i+'].periodo=calcPeriodo(review['+i+'].fecha,review['+i+'].tarjeta)">'+medioCombOpts(medioValor(t))+'</select></td><td><select class="ri reint-sel'+reintCls(t.reintegro)+'" onchange="review['+i+'].reintegro=this.value;this.className=\'ri reint-sel\'+reintCls(this.value)">'+reintOpts(t.reintegro)+'</select></td></tr>';
   }).join('');
   document.getElementById('chk-all').checked=true;
 }
@@ -600,7 +707,7 @@ function guardarReview(){
   var sel=[...document.querySelectorAll('.rchk')].filter(function(cb){return cb.checked;}).map(function(cb){return+cb.dataset.i;});
   if(!sel.length)return toast('Seleccioná al menos una','err');
   txs.push.apply(txs,sel.map(function(i){return review[i];}));
-  guardar();descartarReview();renderTabla();toast(sel.length+' transacciones guardadas','ok');switchTab('gastos');
+  guardar();descartarReview();renderTabla();toast(sel.length+' transacciones guardadas','ok');switchTab('mes');
 }
 function descartarReview(){review=[];document.getElementById('review-area').style.display='none';}
 
@@ -619,33 +726,97 @@ function restaurarBackup(){
     var arr=data.transacciones||data;
     if(!Array.isArray(arr))throw new Error('Formato no reconocido');
     if(!confirm('Esto reemplazará TODOS los datos actuales ('+txs.length+' transacciones). ¿Continuar?'))return;
-    txs=arr;
+    txs=arr.map(migrarTx);
     if(data.periodo){periodo=data.periodo;}
-    if(data.config){if(data.config.catsPersonal)config.catsPersonal=data.config.catsPersonal;if(data.config.catsNegocio)config.catsNegocio=data.config.catsNegocio;if(data.config.medios)config.medios=data.config.medios;}
+    if(data.config)mergeConfig(data.config);
     guardarLocal();guardarConfig();if(db)reemplazarFirebase();else localStorage.setItem(STORE_FBRESET,'1');
     document.getElementById('backup-area').value='';
-    renderPeriodo();renderTabla();renderConfigLists();
-    toast(txs.length+' transacciones restauradas','ok');switchTab('gastos');
+    renderActual();renderConfigLists();
+    toast(txs.length+' transacciones restauradas','ok');switchTab('mes');
   }catch(e){document.getElementById('error-backup-msg').textContent='Error: '+e.message;errEl.style.display='block';}
 }
 
 // ── CSV ───────────────────────────────────────────────────────
 function exportCSV(){
   var data=getFiltered();if(!data.length)return toast('Sin datos','err');
-  var rows=data.map(function(t){return[t.fecha,t.descripcion,t.monto,t.moneda,t.tipo,t.categoria,t.medio,t.tipoPago||'unico',t.cuotaActual||'',t.totalCuotas||'',t.reintegro||'',t.notas||''].map(function(v){return'"'+String(v||'').replace(/"/g,'""')+'"';}).join(',');});
-  var csv=['Fecha,Descripción,Monto,Moneda,Tipo,Categoría,Medio,TipoPago,CuotaActual,TotalCuotas,Reintegro,Notas'].concat(rows).join('\n');
+  var rows=data.map(function(t){return[t.fecha,t.periodo||'',t.descripcion,t.monto,t.moneda,t.tipo,t.categoria,t.medio,t.tarjeta||'',t.tipoPago||'unico',t.cuotaActual||'',t.totalCuotas||'',t.reintegro||'',t.notas||''].map(function(v){return'"'+String(v||'').replace(/"/g,'""')+'"';}).join(',');});
+  var csv=['Fecha,MesPago,Descripción,Monto,Moneda,Tipo,Categoría,Medio,Tarjeta,TipoPago,CuotaActual,TotalCuotas,Reintegro,Notas'].concat(rows).join('\n');
   var a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['﻿'+csv],{type:'text/csv;charset=utf-8;'}));a.download='gastos_'+new Date().toISOString().slice(0,10)+'.csv';a.click();toast('CSV exportado','ok');
 }
 
 // ── RESUMEN ───────────────────────────────────────────────────
-function renderResumen(){
-  llenarFiltros();
-  var data=txs.filter(function(t){if(rF.mes&&(t.fecha||'').slice(0,7)!==rF.mes)return false;if(rF.tipo&&t.tipo!==rF.tipo)return false;return t.monto>0;});
-  renderTotals(data,'totals-resumen');
-  data=data.filter(cuenta);
-  renderCatList(data.filter(function(t){return t.tipo==='personal';}), 'lista-personal', config.catsPersonal);
-  renderCatList(data.filter(function(t){return t.tipo==='negocio';}), 'lista-negocio', config.catsNegocio);
-  renderChartMensual(txs.filter(cuenta));
+function renderActual(){renderTabla();if(document.getElementById('tab-mes').classList.contains('active'))renderMes();}
+function moverMes(n){mesSel=addMes(mesSel,n);renderMes();}
+function irHoy(){mesSel=mesActual();renderMes();}
+function vtoTexto(c,P){return pad2(c.vto)+'/'+P.slice(5,7);}
+function sumar(arr,mon){return arr.filter(function(t){return(t.moneda||'ARS')===mon;}).reduce(function(s,t){return s+(+t.monto||0);},0);}
+function renderMes(){
+  if(!mesSel)mesSel=mesActual();
+  var P=mesSel,items=itemsDelMes(P);estCache=items.filter(function(t){return t.estimado;});
+  document.getElementById('mes-titulo').textContent=mesLargo(P);
+  renderTotals(items,'totals-mes');
+  // tarjetas
+  var html='',conItems=0,pagadas=0;
+  config.tarjetas.forEach(function(c){
+    var its=items.filter(function(t){return t.tarjeta===c.nombre;});
+    if(!its.length)return;conItems++;
+    var ars=sumar(its,'ARS'),usd=sumar(its,'USD'),est=sumar(its.filter(function(t){return t.estimado;}),'ARS');
+    var k=P+'|'+c.nombre,pag=!!config.pagados[k];if(pag)pagadas++;
+    html+='<div class="card-row'+(pag?' pagada':'')+'"><div class="card-name">💳 '+esc(c.nombre)+'</div><div class="card-vto">Vence '+vtoTexto(c,P)+'<br><span class="card-sub">'+its.length+' movimientos</span></div>'
+      +'<div class="card-amt">'+fmt$(ars)+(usd?'<div class="card-sub">+ '+fmt$(usd,'USD')+'</div>':'')+(est?'<div class="card-sub">incluye '+fmt$(est)+' <span class="est-badge">estimado</span></div>':'')+'</div>'
+      +(pag?'<button class="btn btn-sm" onclick="togglePagado(\''+esc(k)+'\')">✅ Pagado</button>':'<button class="btn btn-sm btn-success" onclick="togglePagado(\''+esc(k)+'\')">Marcar pagado</button>')+'</div>';
+  });
+  var otros=items.filter(function(t){return!t.tarjeta;});
+  if(otros.length){var oa=sumar(otros,'ARS'),ou=sumar(otros,'USD');
+    html+='<div class="card-row"><div class="card-name">💵 Otros medios</div><div class="card-vto">Efectivo, débito, transferencias…<br><span class="card-sub">'+otros.length+' movimientos</span></div><div class="card-amt">'+fmt$(oa)+(ou?'<div class="card-sub">+ '+fmt$(ou,'USD')+'</div>':'')+'</div></div>';}
+  var tot=sumar(items,'ARS');
+  if(html)html+='<div style="display:flex;justify-content:flex-end;gap:10px;padding:6px 14px;font-size:13px;color:var(--text2)">Total a pagar en '+mesLargo(P)+': <strong style="color:var(--text);font-size:15px">'+fmt$(tot)+'</strong>'+(sumar(items,'USD')?' <span>+ '+fmt$(sumar(items,'USD'),'USD')+'</span>':'')+'</div>';
+  document.getElementById('tarjetas-mes').innerHTML=html||'<p style="color:var(--text3);font-size:13px">Nada para pagar en este mes.</p>';
+  var st=document.getElementById('mes-estado');
+  if(conItems&&pagadas===conItems){st.className='mes-estado ok';st.textContent='✅ Tarjetas pagadas';}
+  else if(conItems){st.className='mes-estado';st.textContent=pagadas+' de '+conItems+' tarjetas pagadas';}
+  else{st.className='mes-estado';st.textContent='Sin movimientos';}
+  // categorias
+  var g=items.filter(cuenta);
+  renderCatList(g.filter(function(t){return t.tipo==='personal';}),'lista-personal',config.catsPersonal);
+  renderCatList(g.filter(function(t){return t.tipo==='negocio';}),'lista-negocio',config.catsNegocio);
+  // detalle
+  var orden=config.tarjetas.map(function(c){return c.nombre;});
+  var rows=items.slice().sort(function(a,b){var ia=a.tarjeta?orden.indexOf(a.tarjeta):99,ib=b.tarjeta?orden.indexOf(b.tarjeta):99;return ia-ib||(+b.monto)-(+a.monto);});
+  document.getElementById('mes-empty').style.display=rows.length?'none':'block';
+  document.getElementById('mes-tbody').innerHTML=rows.map(function(t){
+    var cuota=t.tipoPago==='cuotas'&&t.totalCuotas?'<span class="cuota-badge">'+t.cuotaActual+'/'+t.totalCuotas+'</span>':(t.tipoPago==='recurrente'?'<span class="recurrente-badge">🔄</span>':'—');
+    var estado=t.estimado?'<span class="est-badge">estimado</span> <button class="btn btn-sm" title="Confirmar con el monto real" onclick="confirmarEst(\''+t.id+'\')">✓ Confirmar</button>':'Real';
+    if(t.reintegro)estado+=' <span class="recurrente-badge">'+(t.reintegro==='cobrado'?'✅ reintegrado':'⏳ te lo deben')+'</span>';
+    return'<tr class="'+(t.estimado?'est':'')+'"><td style="font-size:12px;color:var(--text2);white-space:nowrap">'+esc(medioLabel(t))+'</td><td>'+esc(t.descripcion)+'</td><td>'+cuota+'</td><td style="text-align:right;white-space:nowrap"><span class="amount '+(t.monto>=0?'pos':'neg')+'">'+(t.monto<0?'− ':'')+fmt$(t.monto,t.moneda)+'</span></td><td style="font-size:12px">'+(t.tipo==='negocio'?'Negocio':'Personal')+'</td><td style="font-size:12px">'+esc(t.categoria)+'</td><td style="font-size:12px;white-space:nowrap">'+estado+'</td></tr>';
+  }).join('');
+  renderProyeccion(P);
+}
+function togglePagado(k){if(config.pagados[k])delete config.pagados[k];else config.pagados[k]=true;guardarConfig();renderMes();if(config.pagados[k])toast('Marcado como pagado','ok');}
+function confirmarEst(id){
+  var e=estCache.find(function(t){return t.id===id;});if(!e)return;
+  var v=prompt('Monto real de "'+e.descripcion+'" en '+mesLargo(e.periodo)+':',e.monto);if(v===null)return;
+  var m=parseFloat(String(v).replace(/\./g,'').replace(',','.'));if(String(v).indexOf(',')<0)m=parseFloat(v);
+  if(isNaN(m))return toast('Monto inválido','err');
+  var t=JSON.parse(JSON.stringify(e));delete t.estimado;delete t.origen;t.id=uid();t.monto=m;t.fuente='manual';t.creadoEn=new Date().toISOString();
+  t.fecha=t.periodo+'-01';txs.push(t);guardar();renderTabla();renderMes();toast('Confirmado','ok');
+}
+function renderProyeccion(P){
+  var meses=[];for(var i=0;i<6;i++)meses.push(addMes(P,i));
+  var series=config.tarjetas.map(function(c){return c.nombre;}).concat(['Otros medios']);
+  var data={};series.forEach(function(sn){data[sn]=[];});var totales=[],usds=[];
+  meses.forEach(function(m){var its=itemsDelMes(m);var tot=0;
+    series.forEach(function(sn){var v=sumar(its.filter(function(t){return sn==='Otros medios'?!t.tarjeta:t.tarjeta===sn;}),'ARS');data[sn].push(v);tot+=v;});
+    totales.push(tot);usds.push(sumar(its,'USD'));});
+  var usadas=series.filter(function(sn){return data[sn].some(function(v){return v;});});
+  var cols=['#58a6ff','#d29922','#3fb950','#d2a8ff','#ff7b72','#8b949e'];
+  var t='<table class="proy-table"><thead><tr><th>Mes</th>'+usadas.map(function(sn){return'<th>'+esc(sn.replace('VISA ',''))+'</th>';}).join('')+'<th>Total</th></tr></thead><tbody>';
+  meses.forEach(function(m,i){t+='<tr class="'+(i===0?'sel':'')+'" style="cursor:pointer" onclick="mesSel=\''+m+'\';renderMes()"><td>'+mesLargo(m)+'</td>'+usadas.map(function(sn){return'<td>'+(data[sn][i]?fmt$(data[sn][i]):'—')+'</td>';}).join('')+'<td><strong>'+fmt$(totales[i])+'</strong>'+(usds[i]?'<br><span class="card-sub">+ '+fmt$(usds[i],'USD')+'</span>':'')+'</td></tr>';});
+  document.getElementById('tabla-proy').innerHTML=t+'</tbody></table>';
+  if(typeof Chart==='undefined')return;
+  if(chartP){chartP.destroy();chartP=null;}
+  chartP=new Chart(document.getElementById('chart-proy'),{type:'bar',data:{labels:meses.map(ymLabel),datasets:usadas.map(function(sn,i){return{label:sn.replace('VISA ',''),data:data[sn],backgroundColor:cols[i%cols.length]+'99',borderColor:cols[i%cols.length],borderWidth:1};})},
+    options:{responsive:true,maintainAspectRatio:false,onClick:function(e,el){if(el&&el.length){mesSel=meses[el[0].index];renderMes();}},plugins:{legend:{labels:{color:'#c9d1d9',font:{size:12}}},tooltip:{callbacks:{label:function(ctx){return' '+ctx.dataset.label+': '+fmt$(ctx.raw);}}}},scales:{x:{stacked:true,ticks:{color:'#8b949e'},grid:{color:'#21262d'}},y:{stacked:true,ticks:{color:'#8b949e',callback:function(v){return'$'+v.toLocaleString('es-AR');}},grid:{color:'#21262d'}}}}});
 }
 function renderCatList(data,id,cats){
   var el=document.getElementById(id);
@@ -654,12 +825,6 @@ function renderCatList(data,id,cats){
   var sorted=cats.filter(function(c){return totals[c];}).sort(function(a,b){return totals[b]-totals[a];});
   if(!sorted.length){el.innerHTML='<li style="color:var(--text3);font-size:13px">Sin datos</li>';return;}
   el.innerHTML=sorted.map(function(c){var col=catColor(c);return'<li><div class="cat-dot" style="background:'+col+'"></div><div class="cat-name">'+esc(c)+'</div><div class="cat-bar-wrap"><div class="cat-bar" style="width:'+((totals[c]/max)*100).toFixed(1)+'%;background:'+col+'"></div></div><div class="cat-amount" style="color:'+col+'">'+fmt$(totals[c])+'</div></li>';}).join('');
-}
-function renderChartMensual(data){
-  var byM={};data.forEach(function(t){var ym=(t.fecha||'').slice(0,7);if(!ym)return;if(!byM[ym])byM[ym]={personal:0,negocio:0};byM[ym][t.tipo]=(byM[ym][t.tipo]||0)+t.monto;});
-  var meses=Object.keys(byM).sort().slice(-12);
-  if(chartM){chartM.destroy();chartM=null;}if(!meses.length)return;
-  chartM=new Chart(document.getElementById('chart-mensual'),{type:'bar',data:{labels:meses.map(ymLabel),datasets:[{label:'Personal',data:meses.map(function(m){return byM[m]?byM[m].personal:0;}),backgroundColor:'rgba(88,166,255,.5)',borderColor:'#58a6ff',borderWidth:1},{label:'Negocio',data:meses.map(function(m){return byM[m]?byM[m].negocio:0;}),backgroundColor:'rgba(210,153,34,.5)',borderColor:'#d29922',borderWidth:1}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{labels:{color:'#c9d1d9',font:{size:12}}},tooltip:{callbacks:{label:function(ctx){return' '+ctx.dataset.label+': '+fmt$(ctx.raw);}}}},scales:{x:{stacked:true,ticks:{color:'#8b949e'},grid:{color:'#21262d'}},y:{stacked:true,ticks:{color:'#8b949e',callback:function(v){return'$'+v.toLocaleString('es-AR');}},grid:{color:'#21262d'}}}}});
 }
 
 // ── CONFIG LISTAS ─────────────────────────────────────────────
@@ -687,6 +852,14 @@ function renderConfigList(id,arr,onDel,onEdit){
     };
   });
 }
+function renderTarjetasConfig(){
+  document.getElementById('list-tarjetas').innerHTML=config.tarjetas.map(function(c,i){
+    return'<div class="config-item"><span class="config-item-label">💳 '+esc(c.nombre)+'</span><label style="font-size:12px;color:var(--text2)">Cierre día <input type="number" min="1" max="31" value="'+c.cierre+'" style="width:56px" class="ri" onchange="editTarjeta('+i+',\'cierre\',this.value)"></label><label style="font-size:12px;color:var(--text2)">Vence día <input type="number" min="1" max="31" value="'+c.vto+'" style="width:56px" class="ri" onchange="editTarjeta('+i+',\'vto\',this.value)"></label><button class="btn btn-sm btn-danger" onclick="eliminarTarjeta('+i+')">🗑</button></div>';
+  }).join('');
+}
+function editTarjeta(i,campo,v){var n=parseInt(v);if(!n||n<1||n>31)return toast('Día inválido','err');config.tarjetas[i][campo]=n;guardarConfig();toast('Tarjeta actualizada','ok');}
+function eliminarTarjeta(i){if(!confirm('¿Eliminar la tarjeta "'+config.tarjetas[i].nombre+'"? Los movimientos ya cargados no se borran.'))return;config.tarjetas.splice(i,1);guardarConfig();renderTarjetasConfig();}
+function agregarTarjeta(){var v=document.getElementById('new-tarjeta').value.trim().toUpperCase();if(!v)return toast('Ingresá un nombre','err');if(getTarjeta(v))return toast('Ya existe','err');config.tarjetas.push({nombre:v,cierre:25,vto:5});document.getElementById('new-tarjeta').value='';guardarConfig();renderTarjetasConfig();toast('Tarjeta agregada: ajustá cierre y vencimiento','ok');}
 function toggleEdit(id,i){
   var lbl=document.getElementById('lbl-'+id+'-'+i);
   var inp=document.getElementById('inp-'+id+'-'+i);
@@ -728,8 +901,9 @@ function agregarMedio(){
 function switchTab(name){
   document.querySelectorAll('.nav-tab').forEach(function(t){t.classList.toggle('active',t.dataset.tab===name);});
   document.querySelectorAll('.tab-content').forEach(function(t){t.classList.toggle('active',t.id==='tab-'+name);});
-  if(name==='resumen')renderResumen();
-  if(name==='config')renderConfigLists();
+  if(name==='mes')renderMes();
+  if(name==='gastos')renderTabla();
+  if(name==='config'){renderConfigLists();renderTarjetasConfig();}
 }
 document.querySelectorAll('.nav-tab').forEach(function(t){t.addEventListener('click',function(){switchTab(t.dataset.tab);});});
 document.getElementById('f-mes').addEventListener('change',function(e){filtros.mes=e.target.value;renderTabla();});
@@ -738,28 +912,29 @@ document.getElementById('f-cat').addEventListener('change',function(e){filtros.c
 document.getElementById('f-medio').addEventListener('change',function(e){filtros.medio=e.target.value;renderTabla();});
 document.getElementById('f-reint').addEventListener('change',function(e){filtros.reint=e.target.value;renderTabla();});
 document.getElementById('f-q').addEventListener('input',function(e){filtros.q=e.target.value;renderTabla();});
-document.getElementById('r-mes').addEventListener('change',function(e){rF.mes=e.target.value;renderResumen();});
-document.getElementById('r-tipo').addEventListener('change',function(e){rF.tipo=e.target.value;renderResumen();});
 
 // ── APLICAR CARGA INICIAL ──
 function aplicarSeed(){
   if(localStorage.getItem(STORE_SEED)===SEED_VERSION)return;
-  if(txs.length&&!confirm('Esta versión trae los gastos de los resúmenes Patagonia (oct-26), Hipotecario (oct-26) y BBVA (nov-26).\n\n¿Reemplazar los '+txs.length+' movimientos viejos guardados en este navegador?\n\n(Cancelar = dejar los datos actuales)')){localStorage.setItem(STORE_SEED,SEED_VERSION);return;}
+  if(txs.length&&!confirm('Esta versión trae los gastos de los resúmenes Patagonia y Hipotecario (se pagan en nov-26) y BBVA (se paga en dic-26).\n\n¿Reemplazar los '+txs.length+' movimientos viejos guardados en este navegador?\n\n(Cancelar = dejar los datos actuales)')){localStorage.setItem(STORE_SEED,SEED_VERSION);return;}
   var ahora=new Date().toISOString();
   txs=SEED.map(function(t){var c=JSON.parse(JSON.stringify(t));c.creadoEn=ahora;return c;});
+  config.pagados['2026-11|VISA HIPOTECARIO']=true;config.pagados['2026-11|VISA PATAGONIA']=true;guardarConfigLocal();
   guardarLocal();localStorage.setItem(STORE_SEED,SEED_VERSION);localStorage.setItem(STORE_FBRESET,'1');
 }
 
 // ── INIT ──────────────────────────────────────────────────────
 cargarLocal();
 aplicarSeed();
+txs.forEach(migrarTx);
+mesSel=mesActual();
 var fbRaw=localStorage.getItem(STORE_FB);
 if(fbRaw){try{initFirebase(JSON.parse(fbRaw));}catch(e){console.warn('Firebase init failed',e);}}
 document.getElementById('in-fecha').value=new Date().toISOString().slice(0,10);
 setCats('in-cat','personal');
-document.getElementById('in-medio').innerHTML=medioOpts('Efectivo');
-renderPeriodo();
-renderTabla();
+document.getElementById('in-medio').innerHTML=medioCombOpts('medio:Efectivo');
+actualizarPeriodoForm();
+renderActual();
 </script>
 </body>
 </html>
